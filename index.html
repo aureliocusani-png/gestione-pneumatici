@@ -15,7 +15,7 @@
         <header class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-100">Gestione Pneumatici</h1>
-                <p class="text-sm text-slate-400">Traccia km, inversioni, cambi stagionali e stato dei set (Online su Firebase).</p>
+                <p class="text-sm text-slate-400">Traccia km, inversioni, cambi stagionali e stato dei set.</p>
             </div>
             <div class="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button onclick="esportaBackup()" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition shadow-sm">
@@ -31,29 +31,9 @@
             </div>
         </header>
 
-        <!-- Sezione 1: Aggiungi Manualmente Nuovo Set -->
+        <!-- Sezione 1: Registra Evento -->
         <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">1. Aggiungi Nuovo Set di Pneumatici</h2>
-            <form id="form-set" onsubmit="aggiungiSetManuale(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Nome Set (es. Estivi 2026)</label>
-                    <input type="text" id="set-nome" required class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Km Iniziali auto (Installazione)</label>
-                    <input type="number" id="set-km-inz" required min="0" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="flex items-end">
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 px-4 rounded-xl transition shadow-sm">
-                        Crea Set
-                    </button>
-                </div>
-            </form>
-        </section>
-
-        <!-- Sezione 2: Registra Evento -->
-        <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">2. Registra Evento</h2>
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">1. Registra Evento</h2>
             <form id="form-evento" onsubmit="registraEvento(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Tipo Evento</label>
@@ -84,22 +64,22 @@
                     <input type="number" id="ev-km" required min="0" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <div class="flex items-end">
-                    <button type="submit" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-medium py-2 px-4 rounded-xl transition shadow-sm">
+                    <button type="submit" id="btn-registra" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 px-4 rounded-xl transition shadow-sm">
                         Registra
                     </button>
                 </div>
             </form>
         </section>
 
-        <!-- Sezione 3: Elenco Set -->
+        <!-- Sezione 2: Elenco Set -->
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-slate-100">3. I tuoi Set di Pneumatici</h2>
+            <h2 class="text-lg font-semibold text-slate-100">2. I tuoi Set di Pneumatici</h2>
             <div id="lista-set" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </section>
 
-        <!-- Sezione 4: Cronologia Eventi Completa -->
+        <!-- Sezione 3: Cronologia Eventi Completa -->
         <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">4. Storico Eventi (Ordinati dal meno recente)</h2>
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">3. Storico Eventi (Ordinati dal meno recente)</h2>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead>
@@ -311,28 +291,6 @@
             }
         }
 
-        async function aggiungiSetManuale(e) {
-            e.preventDefault();
-            if (!assicuraAutorizzazione()) return;
-            const nome = document.getElementById("set-nome").value.trim();
-            const kmInz = parseInt(document.getElementById("set-km-inz").value, 10);
-            const nuovoId = "set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-            const eventoId = "ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-            const dataOggi = new Date().toISOString().split("T")[0];
-
-            try {
-                await Promise.all([
-                    setDoc(doc(db, COL_SETS, nuovoId), { id: nuovoId, nome, kmInz, stato: "A deposito" }),
-                    setDoc(doc(db, COL_EVENTI, eventoId), { id: eventoId, setId: nuovoId, tipo: "Montaggio nuovo set", data: dataOggi, kmAuto: kmInz })
-                ]);
-                document.getElementById("form-set").reset();
-                await caricaDatiDaFirebase();
-            } catch (err) {
-                console.error(err);
-                alert("Errore durante il salvataggio su Firebase.");
-            }
-        }
-
         async function modificaNomeSet(setId) {
             if (!assicuraAutorizzazione()) return;
             const set = datiApp.sets.find(s => s.id === setId);
@@ -341,6 +299,8 @@
             if (nuovoNome !== null && nuovoNome.trim() !== "") {
                 try {
                     await updateDoc(doc(db, COL_SETS, setId), { nome: nuovoNome.trim() });
+                    set.nome = nuovoNome.trim();
+                    aggiornaInterfaccia();
                     await caricaDatiDaFirebase();
                 } catch (err) {
                     console.error(err);
@@ -369,11 +329,16 @@
         async function registraEvento(e) {
             e.preventDefault();
             if (!assicuraAutorizzazione()) return;
+
+            const btnRegistra = document.getElementById("btn-registra");
             const tipo = document.getElementById("ev-tipo").value;
             const data = document.getElementById("ev-data").value;
             const kmAuto = parseInt(document.getElementById("ev-km").value, 10);
             const setAttivoPrecedente = datiApp.sets.find(s => s.stato === "Attivo");
             let setId = "";
+
+            btnRegistra.disabled = true;
+            btnRegistra.textContent = "Salvataggio...";
 
             try {
                 if (tipo === "Montaggio nuovo set") {
@@ -384,9 +349,12 @@
                     }
                     if (setAttivoPrecedente) {
                         await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
+                        setAttivoPrecedente.stato = "A deposito";
                     }
                     setId = "set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                    await setDoc(doc(db, COL_SETS, setId), { id: setId, nome: nomeNuovo, kmInz: kmAuto, stato: "Attivo" });
+                    const nuovoSet = { id: setId, nome: nomeNuovo, kmInz: kmAuto, stato: "Attivo" };
+                    await setDoc(doc(db, COL_SETS, setId), nuovoSet);
+                    datiApp.sets.push(nuovoSet);
                 } else if (tipo === "Cambio set stagionale") {
                     setId = document.getElementById("ev-set").value;
                     if (!setId) {
@@ -395,8 +363,11 @@
                     }
                     if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
                         await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
+                        setAttivoPrecedente.stato = "A deposito";
                     }
                     await updateDoc(doc(db, COL_SETS, setId), { stato: "Attivo" });
+                    const setEntrante = datiApp.sets.find(s => s.id === setId);
+                    if (setEntrante) setEntrante.stato = "Attivo";
                 } else if (tipo === "Smontaggio definitivo set") {
                     setId = document.getElementById("ev-set").value;
                     if (!setId) {
@@ -404,6 +375,8 @@
                         return;
                     }
                     await updateDoc(doc(db, COL_SETS, setId), { stato: "Esauriti" });
+                    const setSmontato = datiApp.sets.find(s => s.id === setId);
+                    if (setSmontato) setSmontato.stato = "Esauriti";
                 } else {
                     setId = document.getElementById("ev-set").value;
                     if (!setId) {
@@ -413,15 +386,21 @@
                 }
 
                 const evId = "ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                await setDoc(doc(db, COL_EVENTI, evId), { id: evId, setId, tipo, data, kmAuto });
+                const nuovoEvento = { id: evId, setId, tipo, data, kmAuto };
+                await setDoc(doc(db, COL_EVENTI, evId), nuovoEvento);
+                datiApp.eventi.push(nuovoEvento);
 
                 document.getElementById("form-evento").reset();
                 document.getElementById("ev-data").valueAsDate = new Date();
                 gestisciCambioTipoEvento();
+                aggiornaInterfaccia();
                 await caricaDatiDaFirebase();
             } catch (err) {
                 console.error(err);
                 alert("Errore durante la registrazione dell'evento su Firebase.");
+            } finally {
+                btnRegistra.disabled = false;
+                btnRegistra.textContent = "Registra";
             }
         }
 
@@ -432,9 +411,13 @@
                     const attivoCorrente = datiApp.sets.find(s => s.stato === "Attivo");
                     if (attivoCorrente && attivoCorrente.id !== setId) {
                         await updateDoc(doc(db, COL_SETS, attivoCorrente.id), { stato: "A deposito" });
+                        attivoCorrente.stato = "A deposito";
                     }
                 }
                 await updateDoc(doc(db, COL_SETS, setId), { stato: nuovoStato });
+                const targetSet = datiApp.sets.find(s => s.id === setId);
+                if (targetSet) targetSet.stato = nuovoStato;
+                aggiornaInterfaccia();
                 await caricaDatiDaFirebase();
             } catch (err) {
                 console.error(err);
@@ -447,6 +430,8 @@
             if (confirm("Vuoi davvero eliminare questo evento?")) {
                 try {
                     await deleteDoc(doc(db, COL_EVENTI, eventId));
+                    datiApp.eventi = datiApp.eventi.filter(ev => ev.id !== eventId);
+                    aggiornaInterfaccia();
                     await caricaDatiDaFirebase();
                 } catch (err) {
                     console.error(err);
@@ -463,6 +448,9 @@
                     datiApp.eventi.filter(ev => ev.setId === setId).forEach(ev => batch.delete(doc(db, COL_EVENTI, ev.id)));
                     batch.delete(doc(db, COL_SETS, setId));
                     await batch.commit();
+                    datiApp.eventi = datiApp.eventi.filter(ev => ev.setId !== setId);
+                    datiApp.sets = datiApp.sets.filter(s => s.id !== setId);
+                    aggiornaInterfaccia();
                     await caricaDatiDaFirebase();
                 } catch (err) {
                     console.error(err);
@@ -708,76 +696,4 @@
             reader.onload = async function(e) {
                 try {
                     const datiImportati = JSON.parse(e.target.result);
-                    if (datiImportati && Array.isArray(datiImportati.sets) && Array.isArray(datiImportati.eventi)) {
-                        const [snapSets, snapEventi] = await Promise.all([getDocs(collection(db, COL_SETS)), getDocs(collection(db, COL_EVENTI))]);
-                        const batch = writeBatch(db);
-                        snapEventi.docs.forEach(d => batch.delete(d.ref));
-                        snapSets.docs.forEach(d => batch.delete(d.ref));
-
-                        datiImportati.sets.forEach((s, idx) => {
-                            const id = s.id || ("set_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6));
-                            batch.set(doc(db, COL_SETS, id), { id, nome: s.nome, kmInz: Number(s.kmInz ?? s.km_inz ?? 0), stato: s.stato });
-                        });
-                        datiImportati.eventi
-                            .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
-                            .forEach((ev, idx) => {
-                                const baseId = ev.id || ("ev_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6));
-                                const docId = `${baseId}_${idx}`;
-                                batch.set(doc(db, COL_EVENTI, docId), {
-                                    id: docId,
-                                    setId: ev.setId ?? ev.set_id ?? "",
-                                    tipo: ev.tipo,
-                                    data: ev.data,
-                                    kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
-                                });
-                            });
-
-                        await batch.commit();
-                        await caricaDatiDaFirebase();
-                        alert("Backup importato e sincronizzato su Firebase con successo!");
-                    } else {
-                        alert("Il file selezionato non è un formato valido.");
-                    }
-                } catch (err) {
-                    console.error(err);
-                    alert("Errore durante l'importazione o la lettura del file JSON.");
-                } finally {
-                    event.target.value = "";
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        function esportaCSV() {
-            const eventiOrdinati = [...datiApp.eventi]
-                .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
-                .sort((a, b) => new Date(a.data) - new Date(b.data));
-            let csvContent = "data:text/csv;charset=utf-8,Data,Set,Tipo Evento,Km Auto\r\n";
-            eventiOrdinati.forEach(ev => {
-                const setObj = datiApp.sets.find(s => s.id === ev.setId);
-                const nomeSet = setObj ? setObj.nome : "Set rimosso";
-                csvContent += `"${ev.data}","${nomeSet}","${ev.tipo}",${ev.kmAuto}\r\n`;
-            });
-            const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", "storico_pneumatici.csv");
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-
-        window.gestisciCambioTipoEvento = gestisciCambioTipoEvento;
-        window.aggiungiSetManuale = aggiungiSetManuale;
-        window.modificaNomeSet = modificaNomeSet;
-        window.calcolaDifferenzaKm = calcolaDifferenzaKm;
-        window.registraEvento = registraEvento;
-        window.cambiaStatoSet = cambiaStatoSet;
-        window.eliminaEvento = eliminaEvento;
-        window.eliminaSet = eliminaSet;
-        window.esportaBackup = esportaBackup;
-        window.importaBackup = importaBackup;
-        window.esportaCSV = esportaCSV;
-    </script>
-</body>
-</html>
+                    if (datiImportati && Array.isArray(datiImportati.sets) && Array
