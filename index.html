@@ -185,7 +185,7 @@
             azioniEl.innerHTML = "";
 
             if (user && èUtenteConsentito(user)) {
-                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`;
+                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online · Collegato al database</span>`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
@@ -564,7 +564,6 @@
                     }
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
-                        ultimoKmMontaggioPerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
                 } else if (ev.tipo === "Smontaggio definitivo set") {
@@ -576,6 +575,14 @@
                         }
                     }
                 } else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set") {
+                    if (setAttivoCorrente && setAttivoCorrente !== setId && kmTotaliPerSet[setAttivoCorrente] !== undefined) {
+                        const kmTratti = kmDaUltimoRotazionePerSet[setAttivoCorrente] || 0;
+                        if (kmTratti > 0) {
+                            conteggioRotazioniPerSet[setAttivoCorrente] = (conteggioRotazioniPerSet[setAttivoCorrente] || 0) + 1;
+                            sommaIntervalliRotazioniPerSet[setAttivoCorrente] = (sommaIntervalliRotazioniPerSet[setAttivoCorrente] || 0) + kmTratti;
+                        }
+                        kmDaUltimoRotazionePerSet[setAttivoCorrente] = 0;
+                    }
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
                         ultimoKmMontaggioPerSet[setId] = km;
@@ -714,7 +721,7 @@
                         datiImportati.eventi
                             .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
                             .forEach((ev, idx) => {
-                                const baseId = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+                                const baseId = ev.id || ("ev_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6));
                                 const docId = `${baseId}_${idx}`;
                                 batch.set(doc(db, COL_EVENTI, docId), {
                                     id: docId,
