@@ -58,21 +58,21 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Tipo Evento</label>
                     <select id="ev-tipo" onchange="gestisciCambioTipoEvento()" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="Aggiornamento Km">Aggiornamento Km</option>
-                        <option value="Inversione">Inversione Pneumatici</option>
-                        <option value="Cambio Stagionale">Cambio Set Stagionale</option>
-                        <option value="Montaggio Nuovo Set">Montaggio Nuovo Set</option>
+                        <option value="Montaggio nuovo set">Montaggio nuovo set</option>
+                        <option value="Smontaggio definitivo set">Smontaggio definitivo set</option>
+                        <option value="Inversione pneumatici">Inversione pneumatici</option>
+                        <option value="Cambio set stagionale">Cambio set stagionale</option>
                     </select>
                 </div>
                 
-                <div id="container-set-esistente">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Seleziona Set</label>
+                <div id="container-set-esistente" class="hidden">
+                    <label id="label-set-esistente" class="block text-xs font-medium text-slate-400 mb-1">Seleziona Set</label>
                     <select id="ev-set" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
                 </div>
 
-                <div id="container-nuovo-set" class="hidden">
+                <div id="container-nuovo-set">
                     <label class="block text-xs font-medium text-slate-400 mb-1">Nome Nuovo Set</label>
-                    <input type="text" id="ev-nuovo-set-nome" placeholder="es. Invernali Nuovi" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="ev-nuovo-set-nome" placeholder="es. Estivi 2027" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
 
                 <div>
@@ -256,16 +256,18 @@
                     };
                 });
 
-                datiApp.eventi = snapEventi.docs.map(d => {
-                    const data = d.data();
-                    return {
-                        id: data.id || d.id,
-                        setId: data.setId ?? data.set_id ?? "",
-                        tipo: data.tipo,
-                        data: data.data,
-                        kmAuto: Number(data.kmAuto ?? data.km_auto ?? 0)
-                    };
-                });
+                datiApp.eventi = snapEventi.docs
+                    .map(d => {
+                        const data = d.data();
+                        return {
+                            id: data.id || d.id,
+                            setId: data.setId ?? data.set_id ?? "",
+                            tipo: data.tipo,
+                            data: data.data,
+                            kmAuto: Number(data.kmAuto ?? data.km_auto ?? 0)
+                        };
+                    })
+                    .filter(ev => ev.tipo !== "Aggiornamento Km");
 
                 aggiornaInterfaccia();
             } catch (err) {
@@ -278,17 +280,32 @@
             const tipo = document.getElementById("ev-tipo").value;
             const containerEsistente = document.getElementById("container-set-esistente");
             const containerNuovo = document.getElementById("container-nuovo-set");
+            const labelSet = document.getElementById("label-set-esistente");
             const inputNuovoSet = document.getElementById("ev-nuovo-set-nome");
             const selectSet = document.getElementById("ev-set");
 
-            if (tipo === "Montaggio Nuovo Set") {
+            if (tipo === "Montaggio nuovo set") {
                 containerEsistente.classList.add("hidden");
                 containerNuovo.classList.remove("hidden");
                 inputNuovoSet.required = true;
                 selectSet.required = false;
-            } else {
+            } else if (tipo === "Cambio set stagionale") {
                 containerEsistente.classList.remove("hidden");
                 containerNuovo.classList.add("hidden");
+                labelSet.textContent = "Set da montare";
+                inputNuovoSet.required = false;
+                selectSet.required = true;
+            } else if (tipo === "Smontaggio definitivo set") {
+                containerEsistente.classList.remove("hidden");
+                containerNuovo.classList.add("hidden");
+                labelSet.textContent = "Set esaurito da smontare";
+                inputNuovoSet.required = false;
+                selectSet.required = true;
+            } else {
+                // Inversione pneumatici
+                containerEsistente.classList.remove("hidden");
+                containerNuovo.classList.add("hidden");
+                labelSet.textContent = "Set invertito";
                 inputNuovoSet.required = false;
                 selectSet.required = true;
             }
@@ -306,7 +323,7 @@
             try {
                 await Promise.all([
                     setDoc(doc(db, COL_SETS, nuovoId), { id: nuovoId, nome, kmInz, stato: "A deposito" }),
-                    setDoc(doc(db, COL_EVENTI, eventoId), { id: eventoId, setId: nuovoId, tipo: "Installazione", data: dataOggi, kmAuto: kmInz })
+                    setDoc(doc(db, COL_EVENTI, eventoId), { id: eventoId, setId: nuovoId, tipo: "Montaggio nuovo set", data: dataOggi, kmAuto: kmInz })
                 ]);
                 document.getElementById("form-set").reset();
                 await caricaDatiDaFirebase();
@@ -355,11 +372,11 @@
             const tipo = document.getElementById("ev-tipo").value;
             const data = document.getElementById("ev-data").value;
             const kmAuto = parseInt(document.getElementById("ev-km").value, 10);
-            let setId = "";
             const setAttivoPrecedente = datiApp.sets.find(s => s.stato === "Attivo");
+            let setId = "";
 
             try {
-                if (tipo === "Montaggio Nuovo Set") {
+                if (tipo === "Montaggio nuovo set") {
                     const nomeNuovo = document.getElementById("ev-nuovo-set-nome").value.trim();
                     if (!nomeNuovo) {
                         alert("Inserisci il nome del nuovo set!");
@@ -367,32 +384,38 @@
                     }
                     if (setAttivoPrecedente) {
                         await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
-                        const evDepId = "ev_dep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                        await setDoc(doc(db, COL_EVENTI, evDepId), { id: evDepId, setId: setAttivoPrecedente.id, tipo: "Aggiornamento Km", data, kmAuto });
                     }
                     setId = "set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                    const evInstId = "ev_inst_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                    await Promise.all([
-                        setDoc(doc(db, COL_SETS, setId), { id: setId, nome: nomeNuovo, kmInz: kmAuto, stato: "Attivo" }),
-                        setDoc(doc(db, COL_EVENTI, evInstId), { id: evInstId, setId, tipo: "Installazione", data, kmAuto })
-                    ]);
-                } else {
+                    await setDoc(doc(db, COL_SETS, setId), { id: setId, nome: nomeNuovo, kmInz: kmAuto, stato: "Attivo" });
+                } else if (tipo === "Cambio set stagionale") {
                     setId = document.getElementById("ev-set").value;
                     if (!setId) {
-                        alert("Seleziona prima un set di pneumatici!");
+                        alert("Seleziona prima un set da montare!");
                         return;
                     }
-                    if (tipo === "Cambio Stagionale" || tipo === "Installazione") {
-                        if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
-                            await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
-                            const evDepId = "ev_dep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
-                            await setDoc(doc(db, COL_EVENTI, evDepId), { id: evDepId, setId: setAttivoPrecedente.id, tipo: "Aggiornamento Km", data, kmAuto });
-                        }
-                        await updateDoc(doc(db, COL_SETS, setId), { stato: "Attivo" });
+                    if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
+                        await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
+                    }
+                    await updateDoc(doc(db, COL_SETS, setId), { stato: "Attivo" });
+                } else if (tipo === "Smontaggio definitivo set") {
+                    setId = document.getElementById("ev-set").value;
+                    if (!setId) {
+                        alert("Seleziona prima il set da smontare!");
+                        return;
+                    }
+                    await updateDoc(doc(db, COL_SETS, setId), { stato: "Esauriti" });
+                } else {
+                    // Inversione pneumatici
+                    setId = document.getElementById("ev-set").value;
+                    if (!setId) {
+                        alert("Seleziona prima il set su cui hai fatto l'inversione!");
+                        return;
                     }
                 }
+
                 const evId = "ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
                 await setDoc(doc(db, COL_EVENTI, evId), { id: evId, setId, tipo, data, kmAuto });
+
                 document.getElementById("form-evento").reset();
                 document.getElementById("ev-data").valueAsDate = new Date();
                 gestisciCambioTipoEvento();
@@ -451,6 +474,7 @@
 
         function aggiornaInterfaccia() {
             const selectSet = document.getElementById("ev-set");
+            const valorePrecedente = selectSet.value;
             selectSet.innerHTML = "";
             if (datiApp.sets.length === 0) {
                 selectSet.innerHTML = '<option value="">Nessun set disponibile</option>';
@@ -461,24 +485,31 @@
                     opt.textContent = `${s.nome} [${s.stato}]`;
                     selectSet.appendChild(opt);
                 });
+                if (valorePrecedente && datiApp.sets.some(s => s.id === valorePrecedente)) {
+                    selectSet.value = valorePrecedente;
+                }
             }
 
-            // Ordine cronologico coerente tra eventi con la stessa data
             const prioritaTipo = {
-                "Aggiornamento Km": 1,
-                "Inversione": 2,
+                "Inversione pneumatici": 1,
+                "Inversione": 1,
+                "Smontaggio definitivo set": 2,
+                "Cambio set stagionale": 3,
                 "Cambio Stagionale": 3,
-                "Installazione": 4,
-                "Montaggio Nuovo Set": 5
+                "Montaggio nuovo set": 4,
+                "Montaggio Nuovo Set": 4,
+                "Installazione": 4
             };
 
-            const eventiGlobali = [...datiApp.eventi].sort((a, b) => {
-                const diffData = new Date(a.data) - new Date(b.data);
-                if (diffData !== 0) return diffData;
-                const diffKm = Number(a.kmAuto) - Number(b.kmAuto);
-                if (diffKm !== 0) return diffKm;
-                return (prioritaTipo[a.tipo] || 99) - (prioritaTipo[b.tipo] || 99);
-            });
+            const eventiGlobali = [...datiApp.eventi]
+                .filter(ev => ev.tipo !== "Aggiornamento Km")
+                .sort((a, b) => {
+                    const diffData = new Date(a.data) - new Date(b.data);
+                    if (diffData !== 0) return diffData;
+                    const diffKm = Number(a.kmAuto) - Number(b.kmAuto);
+                    if (diffKm !== 0) return diffKm;
+                    return (prioritaTipo[a.tipo] || 99) - (prioritaTipo[b.tipo] || 99);
+                });
 
             let kmTotaliPerSet = {};
             let kmDaUltimoRotazionePerSet = {};
@@ -504,18 +535,17 @@
                 const km = Number(ev.kmAuto);
                 if (isNaN(km)) return;
 
-                if (setId && kmTotaliPerSet[setId] !== undefined) {
-                    ultimoKmEventoPerSet[setId] = km;
-                }
-
-                // Prima accumula i km percorsi dal set attivo fino a questo evento
                 if (setAttivoCorrente && kmTotaliPerSet[setAttivoCorrente] !== undefined && ultimoKmGlobale !== null && km > ultimoKmGlobale) {
                     const delta = km - ultimoKmGlobale;
                     kmTotaliPerSet[setAttivoCorrente] += delta;
                     kmDaUltimoRotazionePerSet[setAttivoCorrente] = (kmDaUltimoRotazionePerSet[setAttivoCorrente] || 0) + delta;
                 }
 
-                if (ev.tipo === "Inversione") {
+                if (setId && kmTotaliPerSet[setId] !== undefined) {
+                    ultimoKmEventoPerSet[setId] = km;
+                }
+
+                if (ev.tipo === "Inversione pneumatici" || ev.tipo === "Inversione") {
                     const targetSet = (setId && kmTotaliPerSet[setId] !== undefined) ? setId : setAttivoCorrente;
                     if (targetSet) {
                         const kmDaUltima = kmDaUltimoRotazionePerSet[targetSet] || 0;
@@ -525,7 +555,7 @@
                         }
                         kmDaUltimoRotazionePerSet[targetSet] = 0;
                     }
-                } else if (ev.tipo === "Cambio Stagionale") {
+                } else if (ev.tipo === "Cambio set stagionale" || ev.tipo === "Cambio Stagionale") {
                     if (setAttivoCorrente && kmTotaliPerSet[setAttivoCorrente] !== undefined) {
                         const kmTratti = kmDaUltimoRotazionePerSet[setAttivoCorrente] || 0;
                         if (kmTratti > 0) {
@@ -539,15 +569,18 @@
                         ultimoKmMontaggioPerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
-                } else if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set") {
+                } else if (ev.tipo === "Smontaggio definitivo set") {
+                    if (setId && kmTotaliPerSet[setId] !== undefined) {
+                        kmDaUltimoRotazionePerSet[setId] = 0;
+                        if (setAttivoCorrente === setId) {
+                            setAttivoCorrente = null;
+                        }
+                    }
+                } else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Installazione") {
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
                         ultimoKmMontaggioPerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
-                    }
-                } else if (ev.tipo === "Aggiornamento Km") {
-                    if (!setAttivoCorrente && setId && kmTotaliPerSet[setId] !== undefined) {
-                        setAttivoCorrente = setId;
                     }
                 }
 
@@ -623,9 +656,10 @@
                     const setObj = datiApp.sets.find(s => s.id === ev.setId);
                     const nomeSet = setObj ? setObj.nome : "Set rimosso";
                     let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
-                    if (ev.tipo === "Inversione") badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
-                    else if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
-                    else if (ev.tipo === "Cambio Stagionale") badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
+                    if (ev.tipo === "Inversione pneumatici" || ev.tipo === "Inversione") badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
+                    else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Installazione") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
+                    else if (ev.tipo === "Cambio set stagionale" || ev.tipo === "Cambio Stagionale") badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
+                    else if (ev.tipo === "Smontaggio definitivo set") badgeClass = "bg-rose-950 text-rose-300 border border-rose-800";
 
                     const tr = document.createElement("tr");
                     tr.className = "hover:bg-slate-800/50 transition";
@@ -639,10 +673,16 @@
                     tabella.appendChild(tr);
                 });
             }
+
+            gestisciCambioTipoEvento();
         }
 
         function esportaBackup() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(datiApp, null, 2));
+            const payload = {
+                sets: datiApp.sets,
+                eventi: datiApp.eventi.filter(ev => ev.tipo !== "Aggiornamento Km")
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
             const downloadAnchor = document.createElement("a");
             downloadAnchor.setAttribute("href", dataStr);
             downloadAnchor.setAttribute("download", "backup_pneumatici.json");
@@ -672,17 +712,19 @@
                             const id = s.id || ("set_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6));
                             batch.set(doc(db, COL_SETS, id), { id, nome: s.nome, kmInz: Number(s.kmInz ?? s.km_inz ?? 0), stato: s.stato });
                         });
-                        datiImportati.eventi.forEach((ev, idx) => {
-                            const baseId = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
-                            const docId = `${baseId}_${idx}`;
-                            batch.set(doc(db, COL_EVENTI, docId), {
-                                id: docId,
-                                setId: ev.setId ?? ev.set_id ?? "",
-                                tipo: ev.tipo,
-                                data: ev.data,
-                                kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
+                        datiImportati.eventi
+                            .filter(ev => ev.tipo !== "Aggiornamento Km")
+                            .forEach((ev, idx) => {
+                                const baseId = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+                                const docId = `${baseId}_${idx}`;
+                                batch.set(doc(db, COL_EVENTI, docId), {
+                                    id: docId,
+                                    setId: ev.setId ?? ev.set_id ?? "",
+                                    tipo: ev.tipo,
+                                    data: ev.data,
+                                    kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
+                                });
                             });
-                        });
 
                         await batch.commit();
                         await caricaDatiDaFirebase();
@@ -701,7 +743,9 @@
         }
 
         function esportaCSV() {
-            const eventiOrdinati = [...datiApp.eventi].sort((a, b) => new Date(a.data) - new Date(b.data));
+            const eventiOrdinati = [...datiApp.eventi]
+                .filter(ev => ev.tipo !== "Aggiornamento Km")
+                .sort((a, b) => new Date(a.data) - new Date(b.data));
             let csvContent = "data:text/csv;charset=utf-8,Data,Set,Tipo Evento,Km Auto\r\n";
             eventiOrdinati.forEach(ev => {
                 const setObj = datiApp.sets.find(s => s.id === ev.setId);
