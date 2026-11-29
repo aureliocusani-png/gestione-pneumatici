@@ -6,8 +6,6 @@
     <title>Gestione Pneumatici & Chilometraggio</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Supabase JS Client -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans min-h-screen p-4 sm:p-6">
 
@@ -17,7 +15,7 @@
         <header class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-100">Gestione Pneumatici</h1>
-                <p class="text-sm text-slate-400">Traccia km, inversioni, cambi stagionali e stato dei set (Online su Supabase).</p>
+                <p class="text-sm text-slate-400">Traccia km, inversioni, cambi stagionali e stato dei set (Online su Firebase).</p>
             </div>
             <div class="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button onclick="esportaBackup()" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition shadow-sm">
@@ -120,51 +118,91 @@
 
     </div>
 
-    <!-- Script di Integrazione Supabase & Logica -->
-    <script>
-        // CONFIGURAZIONE SUPABASE
-        const SUPABASE_URL = 'https://nebqpkhtxvlohndikphy.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_detmCARHKTmfs970XSle-Q_D8VSS8mK';
-        
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    <!-- Script di Integrazione Firebase Firestore & Logica -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getFirestore,
+            collection,
+            getDocs,
+            doc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            writeBatch
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURAZIONE FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyCdqX2ZPTqLA4yQjl6wBH-oCV7SUCCSt9w",
+            authDomain: "gestione-pneumatici.firebaseapp.com",
+            projectId: "gestione-pneumatici",
+            storageBucket: "gestione-pneumatici.firebasestorage.app",
+            messagingSenderId: "216049492435",
+            appId: "1:216049492435:web:bd081e6ab481a85e780f26"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const COL_SETS = "pneumatici_sets";
+        const COL_EVENTI = "pneumatici_eventi";
 
         let datiApp = { sets: [], eventi: [] };
 
-        document.getElementById('ev-data').valueAsDate = new Date();
+        document.getElementById("ev-data").valueAsDate = new Date();
 
-        // Caricamento dati da Supabase all'avvio
-        async function caricaDatiDaSupabase() {
+        // Caricamento dati da Firestore all'avvio
+        async function caricaDatiDaFirebase() {
             try {
-                const { data: sets, error: errSets } = await supabaseClient.from('pneumatici_sets').select('*');
-                const { data: eventi, error: errEv } = await supabaseClient.from('pneumatici_eventi').select('*');
+                const [snapSets, snapEventi] = await Promise.all([
+                    getDocs(collection(db, COL_SETS)),
+                    getDocs(collection(db, COL_EVENTI))
+                ]);
 
-                if (errSets || errEv) throw errSets || errEv;
+                datiApp.sets = snapSets.docs.map(d => {
+                    const data = d.data();
+                    return {
+                        id: data.id || d.id,
+                        nome: data.nome,
+                        kmInz: Number(data.kmInz ?? data.km_inz ?? 0),
+                        stato: data.stato
+                    };
+                });
 
-                datiApp.sets = sets.map(s => ({ id: s.id, nome: s.nome, kmInz: s.km_inz, stato: s.stato }));
-                datiApp.eventi = eventi.map(e => ({ id: e.id, setId: e.set_id, tipo: e.tipo, data: e.data, kmAuto: e.km_auto }));
+                datiApp.eventi = snapEventi.docs.map(d => {
+                    const data = d.data();
+                    return {
+                        id: data.id || d.id,
+                        setId: data.setId ?? data.set_id ?? "",
+                        tipo: data.tipo,
+                        data: data.data,
+                        kmAuto: Number(data.kmAuto ?? data.km_auto ?? 0)
+                    };
+                });
 
                 aggiornaInterfaccia();
             } catch (err) {
-                console.error("Errore di caricamento da Supabase:", err);
-                alert("Impossibile connettersi a Supabase. Controlla la console o le credenziali.");
+                console.error("Errore di caricamento da Firebase:", err);
+                alert("Impossibile connettersi a Firebase Firestore. Controlla che Firestore sia attivo e in modalità test.");
             }
         }
 
         function gestisciCambioTipoEvento() {
-            const tipo = document.getElementById('ev-tipo').value;
-            const containerEsistente = document.getElementById('container-set-esistente');
-            const containerNuovo = document.getElementById('container-nuovo-set');
-            const inputNuovoSet = document.getElementById('ev-nuovo-set-nome');
-            const selectSet = document.getElementById('ev-set');
+            const tipo = document.getElementById("ev-tipo").value;
+            const containerEsistente = document.getElementById("container-set-esistente");
+            const containerNuovo = document.getElementById("container-nuovo-set");
+            const inputNuovoSet = document.getElementById("ev-nuovo-set-nome");
+            const selectSet = document.getElementById("ev-set");
 
-            if (tipo === 'Montaggio Nuovo Set') {
-                containerEsistente.classList.add('hidden');
-                containerNuovo.classList.remove('hidden');
+            if (tipo === "Montaggio Nuovo Set") {
+                containerEsistente.classList.add("hidden");
+                containerNuovo.classList.remove("hidden");
                 inputNuovoSet.required = true;
                 selectSet.required = false;
             } else {
-                containerEsistente.classList.remove('hidden');
-                containerNuovo.classList.add('hidden');
+                containerEsistente.classList.remove("hidden");
+                containerNuovo.classList.add("hidden");
                 inputNuovoSet.required = false;
                 selectSet.required = true;
             }
@@ -172,25 +210,35 @@
 
         async function aggiungiSetManuale(e) {
             e.preventDefault();
-            const nome = document.getElementById('set-nome').value.trim();
-            const kmInz = parseInt(document.getElementById('set-km-inz').value);
-            const nuovoId = 'set_' + Date.now();
-            const eventoId = 'ev_' + Date.now();
-            const dataOggi = new Date().toISOString().split('T')[0];
+            const nome = document.getElementById("set-nome").value.trim();
+            const kmInz = parseInt(document.getElementById("set-km-inz").value, 10);
+            const nuovoId = "set_" + Date.now();
+            const eventoId = "ev_" + Date.now();
+            const dataOggi = new Date().toISOString().split("T")[0];
 
-            const nuovoSet = { id: nuovoId, nome: nome, km_inz: kmInz, stato: 'A deposito' };
-            const nuovoEvento = { id: eventoId, set_id: nuovoId, tipo: 'Installazione', data: dataOggi, km_auto: kmInz };
+            try {
+                await Promise.all([
+                    setDoc(doc(db, COL_SETS, nuovoId), {
+                        id: nuovoId,
+                        nome,
+                        kmInz,
+                        stato: "A deposito"
+                    }),
+                    setDoc(doc(db, COL_EVENTI, eventoId), {
+                        id: eventoId,
+                        setId: nuovoId,
+                        tipo: "Installazione",
+                        data: dataOggi,
+                        kmAuto: kmInz
+                    })
+                ]);
 
-            const { error: err1 } = await supabaseClient.from('pneumatici_sets').insert([nuovoSet]);
-            const { error: err2 } = await supabaseClient.from('pneumatici_eventi').insert([nuovoEvento]);
-
-            if (err1 || err2) {
-                alert("Errore durante il salvataggio su Supabase.");
-                return;
+                document.getElementById("form-set").reset();
+                await caricaDatiDaFirebase();
+            } catch (err) {
+                console.error(err);
+                alert("Errore durante il salvataggio su Firebase.");
             }
-
-            document.getElementById('form-set').reset();
-            caricaDatiDaSupabase();
         }
 
         async function modificaNomeSet(setId) {
@@ -199,14 +247,18 @@
 
             const nuovoNome = prompt("Inserisci il nuovo nome per il set di pneumatici:", set.nome);
             if (nuovoNome !== null && nuovoNome.trim() !== "") {
-                const { error } = await supabaseClient.from('pneumatici_sets').update({ nome: nuovoNome.trim() }).eq('id', setId);
-                if (error) alert("Errore durante l'aggiornamento.");
-                else caricaDatiDaSupabase();
+                try {
+                    await updateDoc(doc(db, COL_SETS, setId), { nome: nuovoNome.trim() });
+                    await caricaDatiDaFirebase();
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore durante l'aggiornamento.");
+                }
             }
         }
 
         function calcolaDifferenzaKm(setId, ultimoKmRegistrato, inputElemId, risultatoElemId) {
-            const inputVal = parseInt(document.getElementById(inputElemId).value);
+            const inputVal = parseInt(document.getElementById(inputElemId).value, 10);
             const resElem = document.getElementById(risultatoElemId);
 
             if (isNaN(inputVal)) {
@@ -226,117 +278,148 @@
 
         async function registraEvento(e) {
             e.preventDefault();
-            const tipo = document.getElementById('ev-tipo').value;
-            const data = document.getElementById('ev-data').value;
-            const kmAuto = parseInt(document.getElementById('ev-km').value);
-            let setId = '';
+            const tipo = document.getElementById("ev-tipo").value;
+            const data = document.getElementById("ev-data").value;
+            const kmAuto = parseInt(document.getElementById("ev-km").value, 10);
+            let setId = "";
 
-            const setAttivoPrecedente = datiApp.sets.find(s => s.stato === 'Attivo');
+            const setAttivoPrecedente = datiApp.sets.find(s => s.stato === "Attivo");
 
-            if (tipo === 'Montaggio Nuovo Set') {
-                const nomeNuovo = document.getElementById('ev-nuovo-set-nome').value.trim();
-                if (!nomeNuovo) {
-                    alert("Inserisci il nome del nuovo set!");
-                    return;
-                }
-
-                if (setAttivoPrecedente) {
-                    setAttivoPrecedente.stato = 'A deposito';
-                    await supabaseClient.from('pneumatici_sets').update({ stato: 'A deposito' }).eq('id', setAttivoPrecedente.id);
-                    await supabaseClient.from('pneumatici_eventi').insert([{
-                        id: 'ev_dep_' + Date.now(),
-                        set_id: setAttivoPrecedente.id,
-                        tipo: 'Aggiornamento Km',
-                        data: data,
-                        km_auto: kmAuto
-                    }]);
-                }
-
-                setId = 'set_' + Date.now();
-                await supabaseClient.from('pneumatici_sets').insert([{ id: setId, nome: nomeNuovo, km_inz: kmAuto, stato: 'Attivo' }]);
-                await supabaseClient.from('pneumatici_eventi').insert([{
-                    id: 'ev_inst_' + Date.now(),
-                    set_id: setId,
-                    tipo: 'Installazione',
-                    data: data,
-                    km_auto: kmAuto
-                }]);
-            } else {
-                setId = document.getElementById('ev-set').value;
-                if (!setId) {
-                    alert("Seleziona prima un set di pneumatici!");
-                    return;
-                }
-
-                if (tipo === 'Cambio Stagionale' || tipo === 'Installazione') {
-                    if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
-                        setAttivoPrecedente.stato = 'A deposito';
-                        await supabaseClient.from('pneumatici_sets').update({ stato: 'A deposito' }).eq('id', setAttivoPrecedente.id);
-                        await supabaseClient.from('pneumatici_eventi').insert([{
-                            id: 'ev_dep_' + Date.now(),
-                            set_id: setAttivoPrecedente.id,
-                            tipo: 'Aggiornamento Km',
-                            data: data,
-                            km_auto: kmAuto
-                        }]);
+            try {
+                if (tipo === "Montaggio Nuovo Set") {
+                    const nomeNuovo = document.getElementById("ev-nuovo-set-nome").value.trim();
+                    if (!nomeNuovo) {
+                        alert("Inserisci il nome del nuovo set!");
+                        return;
                     }
 
-                    await supabaseClient.from('pneumatici_sets').update({ stato: 'Attivo' }).eq('id', setId);
+                    if (setAttivoPrecedente) {
+                        await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
+                        const evDepId = "ev_dep_" + Date.now();
+                        await setDoc(doc(db, COL_EVENTI, evDepId), {
+                            id: evDepId,
+                            setId: setAttivoPrecedente.id,
+                            tipo: "Aggiornamento Km",
+                            data,
+                            kmAuto
+                        });
+                    }
+
+                    setId = "set_" + Date.now();
+                    const evInstId = "ev_inst_" + Date.now();
+                    await Promise.all([
+                        setDoc(doc(db, COL_SETS, setId), {
+                            id: setId,
+                            nome: nomeNuovo,
+                            kmInz: kmAuto,
+                            stato: "Attivo"
+                        }),
+                        setDoc(doc(db, COL_EVENTI, evInstId), {
+                            id: evInstId,
+                            setId,
+                            tipo: "Installazione",
+                            data,
+                            kmAuto
+                        })
+                    ]);
+                } else {
+                    setId = document.getElementById("ev-set").value;
+                    if (!setId) {
+                        alert("Seleziona prima un set di pneumatici!");
+                        return;
+                    }
+
+                    if (tipo === "Cambio Stagionale" || tipo === "Installazione") {
+                        if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
+                            await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
+                            const evDepId = "ev_dep_" + Date.now();
+                            await setDoc(doc(db, COL_EVENTI, evDepId), {
+                                id: evDepId,
+                                setId: setAttivoPrecedente.id,
+                                tipo: "Aggiornamento Km",
+                                data,
+                                kmAuto
+                            });
+                        }
+
+                        await updateDoc(doc(db, COL_SETS, setId), { stato: "Attivo" });
+                    }
                 }
+
+                const evId = "ev_" + Date.now();
+                await setDoc(doc(db, COL_EVENTI, evId), {
+                    id: evId,
+                    setId,
+                    tipo,
+                    data,
+                    kmAuto
+                });
+
+                document.getElementById("form-evento").reset();
+                document.getElementById("ev-data").valueAsDate = new Date();
+                gestisciCambioTipoEvento();
+                await caricaDatiDaFirebase();
+            } catch (err) {
+                console.error(err);
+                alert("Errore durante la registrazione dell'evento su Firebase.");
             }
-
-            await supabaseClient.from('pneumatici_eventi').insert([{
-                id: 'ev_' + Date.now(),
-                set_id: setId,
-                tipo: tipo,
-                data: data,
-                km_auto: kmAuto
-            }]);
-
-            document.getElementById('form-evento').reset();
-            document.getElementById('ev-data').valueAsDate = new Date();
-            gestisciCambioTipoEvento();
-            caricaDatiDaSupabase();
         }
 
         async function cambiaStatoSet(setId, nuovoStato) {
-            if (nuovoStato === 'Attivo') {
-                const attivoCorrente = datiApp.sets.find(s => s.stato === 'Attivo');
-                if (attivoCorrente) {
-                    await supabaseClient.from('pneumatici_sets').update({ stato: 'A deposito' }).eq('id', attivoCorrente.id);
+            try {
+                if (nuovoStato === "Attivo") {
+                    const attivoCorrente = datiApp.sets.find(s => s.stato === "Attivo");
+                    if (attivoCorrente && attivoCorrente.id !== setId) {
+                        await updateDoc(doc(db, COL_SETS, attivoCorrente.id), { stato: "A deposito" });
+                    }
                 }
+                await updateDoc(doc(db, COL_SETS, setId), { stato: nuovoStato });
+                await caricaDatiDaFirebase();
+            } catch (err) {
+                console.error(err);
+                alert("Errore durante il cambio di stato.");
             }
-            const { error } = await supabaseClient.from('pneumatici_sets').update({ stato: nuovoStato }).eq('id', setId);
-            if (error) alert("Errore durante il cambio di stato.");
-            else caricaDatiDaSupabase();
         }
 
         async function eliminaEvento(eventId) {
             if (confirm("Vuoi davvero eliminare questo evento?")) {
-                const { error } = await supabaseClient.from('pneumatici_eventi').delete().eq('id', eventId);
-                if (error) alert("Errore durante l'eliminazione.");
-                else caricaDatiDaSupabase();
+                try {
+                    await deleteDoc(doc(db, COL_EVENTI, eventId));
+                    await caricaDatiDaFirebase();
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore durante l'eliminazione.");
+                }
             }
         }
 
         async function eliminaSet(setId) {
             if (confirm("Vuoi davvero eliminare questo set e tutti gli eventi collegati?")) {
-                await supabaseClient.from('pneumatici_eventi').delete().eq('set_id', setId);
-                const { error } = await supabaseClient.from('pneumatici_sets').delete().eq('id', setId);
-                if (error) alert("Errore durante l'eliminazione del set.");
-                else caricaDatiDaSupabase();
+                try {
+                    const batch = writeBatch(db);
+                    const eventiCollegati = datiApp.eventi.filter(ev => ev.setId === setId);
+                    eventiCollegati.forEach(ev => {
+                        batch.delete(doc(db, COL_EVENTI, ev.id));
+                    });
+                    batch.delete(doc(db, COL_SETS, setId));
+                    await batch.commit();
+                    await caricaDatiDaFirebase();
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore durante l'eliminazione del set.");
+                }
             }
         }
 
         function aggiornaInterfaccia() {
-            const selectSet = document.getElementById('ev-set');
-            selectSet.innerHTML = '';
+            const selectSet = document.getElementById("ev-set");
+            selectSet.innerHTML = "";
             
             if (datiApp.sets.length === 0) {
                 selectSet.innerHTML = '<option value="">Nessun set disponibile</option>';
             } else {
                 datiApp.sets.forEach(s => {
-                    const opt = document.createElement('option');
+                    const opt = document.createElement("option");
                     opt.value = s.id;
                     opt.textContent = `${s.nome} [${s.stato}]`;
                     selectSet.appendChild(opt);
@@ -372,8 +455,8 @@
                     ultimoKmEventoPerSet[setId] = km;
                 }
 
-                if (ev.tipo === 'Installazione' || ev.tipo === 'Montaggio Nuovo Set' || ev.tipo === 'Cambio Stagionale') {
-                    if (ev.tipo === 'Cambio Stagionale' && setId) {
+                if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Cambio Stagionale") {
+                    if (ev.tipo === "Cambio Stagionale" && setId) {
                         const kmTratti = kmDaUltimoRotazionePerSet[setId] || 0;
                         if (kmTratti > 0) {
                             conteggioRotazioniPerSet[setId] = (conteggioRotazioniPerSet[setId] || 0) + 1;
@@ -387,7 +470,7 @@
                     if (setId) {
                         ultimoKmMontaggioPerSet[setId] = km;
                     }
-                } else if (ev.tipo === 'Aggiornamento Km' || ev.tipo === 'Inversione') {
+                } else if (ev.tipo === "Aggiornamento Km" || ev.tipo === "Inversione") {
                     if (setAttivoCorrente && ultimoKmGlobale !== null && km > ultimoKmGlobale) {
                         const delta = km - ultimoKmGlobale;
                         kmTotaliPerSet[setId] = (kmTotaliPerSet[setId] || 0) + delta;
@@ -396,7 +479,7 @@
                     if (setId) setAttivoCorrente = setId;
                     ultimoKmGlobale = km;
                     
-                    if (ev.tipo === 'Inversione') {
+                    if (ev.tipo === "Inversione") {
                         const kmDaUltima = kmDaUltimoRotazionePerSet[setId] || 0;
                         if (kmDaUltima > 0) {
                             conteggioRotazioniPerSet[setId] = (conteggioRotazioniPerSet[setId] || 0) + 1;
@@ -407,8 +490,8 @@
                 }
             });
 
-            const containerSet = document.getElementById('lista-set');
-            containerSet.innerHTML = '';
+            const containerSet = document.getElementById("lista-set");
+            containerSet.innerHTML = "";
             
             if (datiApp.sets.length === 0) {
                 containerSet.innerHTML = '<p class="text-sm text-slate-400 col-span-2">Nessun set di pneumatici inserito.</p>';
@@ -426,22 +509,22 @@
                         mediaRotazioniStr = `${media} km (su ${numRotazioni} eventi)`;
                     }
 
-                    let badgeClass = 'bg-slate-800 text-slate-300 border border-slate-700';
-                    let cardBorder = 'border-slate-800 bg-slate-900';
-                    if (s.stato === 'Attivo') {
-                        badgeClass = 'bg-emerald-950 text-emerald-300 border border-emerald-800 font-semibold';
-                        cardBorder = 'border-emerald-700/60 bg-slate-900 shadow-md shadow-emerald-950/30';
-                    } else if (s.stato === 'A deposito') {
-                        badgeClass = 'bg-blue-950 text-blue-300 border border-blue-800';
-                    } else if (s.stato === 'Esauriti') {
-                        badgeClass = 'bg-amber-950 text-amber-300 border border-amber-800';
-                        cardBorder = 'border-slate-800 bg-slate-900/50 opacity-75';
+                    let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
+                    let cardBorder = "border-slate-800 bg-slate-900";
+                    if (s.stato === "Attivo") {
+                        badgeClass = "bg-emerald-950 text-emerald-300 border border-emerald-800 font-semibold";
+                        cardBorder = "border-emerald-700/60 bg-slate-900 shadow-md shadow-emerald-950/30";
+                    } else if (s.stato === "A deposito") {
+                        badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
+                    } else if (s.stato === "Esauriti") {
+                        badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
+                        cardBorder = "border-slate-800 bg-slate-900/50 opacity-75";
                     }
 
                     const inputId = `diff_input_${s.id}`;
                     const resId = `diff_res_${s.id}`;
 
-                    const div = document.createElement('div');
+                    const div = document.createElement("div");
                     div.className = `p-5 rounded-2xl border ${cardBorder} flex flex-col justify-between`;
                     div.innerHTML = `
                         <div>
@@ -467,9 +550,9 @@
                         <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap justify-between items-center gap-2">
                             <div class="flex flex-wrap gap-2 text-xs">
                                 <button onclick="modificaNomeSet('${s.id}')" class="text-indigo-400 hover:text-indigo-300 font-medium">Modifica Nome</button>
-                                ${s.stato !== 'Attivo' ? `<button onclick="cambiaStatoSet('${s.id}', 'Attivo')" class="text-emerald-400 hover:text-emerald-300 font-medium">Monta</button>` : ''}
-                                ${s.stato !== 'A deposito' && s.stato !== 'Esauriti' ? `<button onclick="cambiaStatoSet('${s.id}', 'A deposito')" class="text-blue-400 hover:text-blue-300 font-medium">Deposito</button>` : ''}
-                                ${s.stato !== 'Esauriti' ? `<button onclick="cambiaStatoSet('${s.id}', 'Esauriti')" class="text-amber-400 hover:text-amber-300 font-medium">Esauriti</button>` : `<button onclick="cambiaStatoSet('${s.id}', 'A deposito')" class="text-indigo-400 hover:text-indigo-300 font-medium">Riattiva</button>`}
+                                ${s.stato !== "Attivo" ? `<button onclick="cambiaStatoSet('${s.id}', 'Attivo')" class="text-emerald-400 hover:text-emerald-300 font-medium">Monta</button>` : ""}
+                                ${s.stato !== "A deposito" && s.stato !== "Esauriti" ? `<button onclick="cambiaStatoSet('${s.id}', 'A deposito')" class="text-blue-400 hover:text-blue-300 font-medium">Deposito</button>` : ""}
+                                ${s.stato !== "Esauriti" ? `<button onclick="cambiaStatoSet('${s.id}', 'Esauriti')" class="text-amber-400 hover:text-amber-300 font-medium">Esauriti</button>` : `<button onclick="cambiaStatoSet('${s.id}', 'A deposito')" class="text-indigo-400 hover:text-indigo-300 font-medium">Riattiva</button>`}
                             </div>
                             <button onclick="eliminaSet('${s.id}')" class="text-xs text-red-400 hover:text-red-300 font-medium">Elimina</button>
                         </div>
@@ -478,8 +561,8 @@
                 });
             }
 
-            const tabella = document.getElementById('tabella-eventi');
-            tabella.innerHTML = '';
+            const tabella = document.getElementById("tabella-eventi");
+            tabella.innerHTML = "";
 
             const eventiOrdinati = [...datiApp.eventi].sort((a, b) => new Date(a.data) - new Date(b.data) || a.kmAuto - b.kmAuto);
 
@@ -488,14 +571,14 @@
             } else {
                 eventiOrdinati.forEach(ev => {
                     const setObj = datiApp.sets.find(s => s.id === ev.setId);
-                    const nomeSet = setObj ? setObj.nome : 'Set rimosso';
+                    const nomeSet = setObj ? setObj.nome : "Set rimosso";
                     
-                    let badgeClass = 'bg-slate-800 text-slate-300 border border-slate-700';
-                    if (ev.tipo === 'Inversione') badgeClass = 'bg-purple-950 text-purple-300 border border-purple-800';
-                    else if (ev.tipo === 'Installazione' || ev.tipo === 'Montaggio Nuovo Set') badgeClass = 'bg-blue-950 text-blue-300 border border-blue-800';
-                    else if (ev.tipo === 'Cambio Stagionale') badgeClass = 'bg-amber-950 text-amber-300 border border-amber-800';
+                    let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
+                    if (ev.tipo === "Inversione") badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
+                    else if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
+                    else if (ev.tipo === "Cambio Stagionale") badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
 
-                    const tr = document.createElement('tr');
+                    const tr = document.createElement("tr");
                     tr.className = "hover:bg-slate-800/50 transition";
                     tr.innerHTML = `
                         <td class="py-3 px-2 text-slate-300">${ev.data}</td>
@@ -513,7 +596,7 @@
 
         function esportaBackup() {
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(datiApp, null, 2));
-            const downloadAnchor = document.createElement('a');
+            const downloadAnchor = document.createElement("a");
             downloadAnchor.setAttribute("href", dataStr);
             downloadAnchor.setAttribute("download", "backup_pneumatici.json");
             document.body.appendChild(downloadAnchor);
@@ -529,23 +612,48 @@
             reader.onload = async function(e) {
                 try {
                     const datiImportati = JSON.parse(e.target.result);
-                    if (datiImportati && datiImportati.sets && datiImportati.eventi) {
-                        await supabaseClient.from('pneumatici_eventi').delete().neq('id', '');
-                        await supabaseClient.from('pneumatici_sets').delete().neq('id', '');
+                    if (datiImportati && Array.isArray(datiImportati.sets) && Array.isArray(datiImportati.eventi)) {
+                        const [snapSets, snapEventi] = await Promise.all([
+                            getDocs(collection(db, COL_SETS)),
+                            getDocs(collection(db, COL_EVENTI))
+                        ]);
 
-                        const setsToInsert = datiImportati.sets.map(s => ({ id: s.id, nome: s.nome, km_inz: s.kmInz, stato: s.stato }));
-                        const evsToInsert = datiImportati.eventi.map(ev => ({ id: ev.id, set_id: ev.setId, tipo: ev.tipo, data: ev.data, km_auto: ev.kmAuto }));
+                        const batch = writeBatch(db);
+                        snapEventi.docs.forEach(d => batch.delete(d.ref));
+                        snapSets.docs.forEach(d => batch.delete(d.ref));
 
-                        await supabaseClient.from('pneumatici_sets').insert(setsToInsert);
-                        await supabaseClient.from('pneumatici_eventi').insert(evsToInsert);
+                        datiImportati.sets.forEach(s => {
+                            const id = s.id || ("set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+                            batch.set(doc(db, COL_SETS, id), {
+                                id,
+                                nome: s.nome,
+                                kmInz: Number(s.kmInz ?? s.km_inz ?? 0),
+                                stato: s.stato
+                            });
+                        });
 
-                        caricaDatiDaSupabase();
-                        alert("Backup importato e sincronizzato su Supabase con successo!");
+                        datiImportati.eventi.forEach(ev => {
+                            const id = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+                            batch.set(doc(db, COL_EVENTI, id), {
+                                id,
+                                setId: ev.setId ?? ev.set_id ?? "",
+                                tipo: ev.tipo,
+                                data: ev.data,
+                                kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
+                            });
+                        });
+
+                        await batch.commit();
+                        await caricaDatiDaFirebase();
+                        alert("Backup importato e sincronizzato su Firebase con successo!");
                     } else {
                         alert("Il file selezionato non è un formato valido.");
                     }
-                } catch(err) {
-                    alert("Errore durante la lettura del file JSON.");
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore durante l'importazione o la lettura del file JSON.");
+                } finally {
+                    event.target.value = "";
                 }
             };
             reader.readAsText(file);
@@ -557,7 +665,7 @@
             
             eventiOrdinati.forEach(ev => {
                 const setObj = datiApp.sets.find(s => s.id === ev.setId);
-                const nomeSet = setObj ? setObj.nome : 'Set rimosso';
+                const nomeSet = setObj ? setObj.nome : "Set rimosso";
                 csvContent += `"${ev.data}","${nomeSet}","${ev.tipo}",${ev.kmAuto}\r\n`;
             });
 
@@ -570,7 +678,19 @@
             document.body.removeChild(link);
         }
 
-        caricaDatiDaSupabase();
+        window.gestisciCambioTipoEvento = gestisciCambioTipoEvento;
+        window.aggiungiSetManuale = aggiungiSetManuale;
+        window.modificaNomeSet = modificaNomeSet;
+        window.calcolaDifferenzaKm = calcolaDifferenzaKm;
+        window.registraEvento = registraEvento;
+        window.cambiaStatoSet = cambiaStatoSet;
+        window.eliminaEvento = eliminaEvento;
+        window.eliminaSet = eliminaSet;
+        window.esportaBackup = esportaBackup;
+        window.importaBackup = importaBackup;
+        window.esportaCSV = esportaCSV;
+
+        caricaDatiDaFirebase();
     </script>
 </body>
 </html>
