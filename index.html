@@ -1,126 +1,13 @@
-<!DOCTYPE html>
-<html lang="it">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestione Pneumatici & Chilometraggio</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-950 text-slate-100 font-sans min-h-screen p-4 sm:p-6">
-
-    <div class="max-w-4xl mx-auto space-y-6">
-    
-        <!-- Header -->
-        <header class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-slate-100">Gestione Pneumatici</h1>
-                <p class="text-sm text-slate-400">Traccia km, inversioni, cambi stagionali e stato dei set (Online su Firebase).</p>
-            </div>
-            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
-                <button onclick="esportaBackup()" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition shadow-sm">
-                    Esporta Backup JSON
-                </button>
-                <label class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition shadow-sm cursor-pointer text-center border border-slate-700">
-                    Importa Backup
-                    <input type="file" id="file-backup" accept=".json" onchange="importaBackup(event)" class="hidden">
-                </label>
-                <button onclick="esportaCSV()" class="flex-1 sm:flex-none bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition shadow-sm">
-                    Esporta CSV (Storico)
-                </button>
-            </div>
-        </header>
-
-        <!-- Sezione 1: Aggiungi Manualmente Nuovo Set -->
-        <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">1. Aggiungi Nuovo Set di Pneumatici</h2>
-            <form id="form-set" onsubmit="aggiungiSetManuale(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Nome Set (es. Estivi 2026)</label>
-                    <input type="text" id="set-nome" required class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Km Iniziali auto (Installazione)</label>
-                    <input type="number" id="set-km-inz" required min="0" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="flex items-end">
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 px-4 rounded-xl transition shadow-sm">
-                        Crea Set
-                    </button>
-                </div>
-            </form>
-        </section>
-
-        <!-- Sezione 2: Registra Evento -->
-        <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">2. Registra Evento</h2>
-            <form id="form-evento" onsubmit="registraEvento(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Tipo Evento</label>
-                    <select id="ev-tipo" onchange="gestisciCambioTipoEvento()" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="Aggiornamento Km">Aggiornamento Km</option>
-                        <option value="Inversione">Inversione Pneumatici</option>
-                        <option value="Cambio Stagionale">Cambio Set Stagionale</option>
-                        <option value="Montaggio Nuovo Set">Montaggio Nuovo Set</option>
-                    </select>
-                </div>
-                
-                <div id="container-set-esistente">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Seleziona Set</label>
-                    <select id="ev-set" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                </div>
-
-                <div id="container-nuovo-set" class="hidden">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Nome Nuovo Set</label>
-                    <input type="text" id="ev-nuovo-set-nome" placeholder="es. Invernali Nuovi" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Data</label>
-                    <input type="date" id="ev-data" required class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Km Totali Auto (Cruscotto)</label>
-                    <input type="number" id="ev-km" required min="0" class="w-full rounded-xl border border-slate-700 bg-slate-800 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="flex items-end">
-                    <button type="submit" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-medium py-2 px-4 rounded-xl transition shadow-sm">
-                        Registra
-                    </button>
-                </div>
-            </form>
-        </section>
-
-        <!-- Sezione 3: Elenco Set -->
-        <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-slate-100">3. I tuoi Set di Pneumatici</h2>
-            <div id="lista-set" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-        </section>
-
-        <!-- Sezione 4: Cronologia Eventi Completa -->
-        <section class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
-            <h2 class="text-lg font-semibold text-slate-100 mb-4">4. Storico Eventi (Ordinati dal meno recente)</h2>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b border-slate-800 text-slate-400 font-medium">
-                            <th class="pb-3 px-2">Data</th>
-                            <th class="pb-3 px-2">Set Pneumatici</th>
-                            <th class="pb-3 px-2">Tipo Evento</th>
-                            <th class="pb-3 px-2">Km Auto</th>
-                            <th class="pb-3 px-2 text-right">Azioni</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabella-eventi" class="divide-y divide-slate-800/60"></tbody>
-                </table>
-            </div>
-        </section>
-
-    </div>
-
-    <!-- Script di Integrazione Firebase Firestore & Logica -->
+<!-- Script di Integrazione Firebase Auth + Firestore & Logica -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import {
             getFirestore,
             collection,
@@ -132,7 +19,6 @@
             writeBatch
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // CONFIGURAZIONE FIREBASE
         const firebaseConfig = {
             apiKey: "AIzaSyCdqX2ZPTqLA4yQjl6wBH-oCV7SUCCSt9w",
             authDomain: "gestione-pneumatici.firebaseapp.com",
@@ -142,18 +28,100 @@
             appId: "1:216049492435:web:bd081e6ab481a85e780f26"
         };
 
+        // Inserisci la tua email Google (minuscola) e, se vuoi, anche il tuo UID Firebase
+        const EMAIL_AUTORIZZATA = "INSERISCI_LA_TUA_EMAIL@gmail.com";
+        const UID_AUTORIZZATO = ""; // opzionale: es. "abc123XYZ..."
+
         const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
         const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
 
         const COL_SETS = "pneumatici_sets";
         const COL_EVENTI = "pneumatici_eventi";
 
         let datiApp = { sets: [], eventi: [] };
+        let utenteAutorizzato = false;
 
         document.getElementById("ev-data").valueAsDate = new Date();
 
-        // Caricamento dati da Firestore all'avvio
+        // Crea barra di stato/login nell'header senza alterare il layout esistente
+        const header = document.querySelector("header");
+        const authBar = document.createElement("div");
+        authBar.id = "auth-bar";
+        authBar.className = "w-full pt-3 mt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400";
+        authBar.innerHTML = `<span id="auth-stato">Verifica account Google in corso...</span><div id="auth-azioni" class="flex gap-2"></div>`;
+        header.appendChild(authBar);
+
+        function èUtenteConsentito(user) {
+            if (!user) return false;
+            const emailOk = !EMAIL_AUTORIZZATA || EMAIL_AUTORIZZATA.includes("@") && user.email && user.email.toLowerCase() === EMAIL_AUTORIZZATA.toLowerCase();
+            const uidOk = !UID_AUTORIZZATO || user.uid === UID_AUTORIZZATO;
+            return emailOk && uidOk;
+        }
+
+        function aggiornaBarraAuth(user) {
+            const statoEl = document.getElementById("auth-stato");
+            const azioniEl = document.getElementById("auth-azioni");
+            azioniEl.innerHTML = "";
+
+            if (user && èUtenteConsentito(user)) {
+                statoEl.innerHTML = `Connesso come <strong class="text-slate-200">${user.email}</strong> (UID: <span class="font-mono text-slate-300">${user.uid}</span>)`;
+                const btnEsci = document.createElement("button");
+                btnEsci.type = "button";
+                btnEsci.textContent = "Esci";
+                btnEsci.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700";
+                btnEsci.onclick = () => signOut(auth);
+                azioniEl.appendChild(btnEsci);
+            } else if (user) {
+                statoEl.innerHTML = `Account <strong class="text-amber-400">${user.email}</strong> non autorizzato (UID: <span class="font-mono">${user.uid}</span>)`;
+                const btnEsci = document.createElement("button");
+                btnEsci.type = "button";
+                btnEsci.textContent = "Esci";
+                btnEsci.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700";
+                btnEsci.onclick = () => signOut(auth);
+                azioniEl.appendChild(btnEsci);
+            } else {
+                statoEl.textContent = "Accesso richiesto: effettua il login con il tuo account Google.";
+                const btnAccedi = document.createElement("button");
+                btnAccedi.type = "button";
+                btnAccedi.textContent = "Accedi con Google";
+                btnAccedi.className = "bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-3 py-1 rounded-lg";
+                btnAccedi.onclick = async () => {
+                    try {
+                        await signInWithPopup(auth, provider);
+                    } catch (err) {
+                        console.error(err);
+                        alert("Accesso Google annullato o non riuscito.");
+                    }
+                };
+                azioniEl.appendChild(btnAccedi);
+            }
+        }
+
+        function assicuraAutorizzazione() {
+            if (!utenteAutorizzato) {
+                alert("Devi effettuare l'accesso con l'account Google autorizzato prima di leggere o modificare i dati.");
+                return false;
+            }
+            return true;
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user && èUtenteConsentito(user)) {
+                utenteAutorizzato = true;
+                aggiornaBarraAuth(user);
+                await caricaDatiDaFirebase();
+            } else {
+                utenteAutorizzato = false;
+                datiApp = { sets: [], eventi: [] };
+                aggiornaBarraAuth(user);
+                aggiornaInterfaccia();
+            }
+        });
+
         async function caricaDatiDaFirebase() {
+            if (!utenteAutorizzato) return;
             try {
                 const [snapSets, snapEventi] = await Promise.all([
                     getDocs(collection(db, COL_SETS)),
@@ -184,7 +152,7 @@
                 aggiornaInterfaccia();
             } catch (err) {
                 console.error("Errore di caricamento da Firebase:", err);
-                alert("Impossibile connettersi a Firebase Firestore. Controlla che Firestore sia attivo e in modalità test.");
+                alert("Impossibile leggere i dati da Firestore. Verifica l'account Google e le regole di Firestore.");
             }
         }
 
@@ -210,6 +178,7 @@
 
         async function aggiungiSetManuale(e) {
             e.preventDefault();
+            if (!assicuraAutorizzazione()) return;
             const nome = document.getElementById("set-nome").value.trim();
             const kmInz = parseInt(document.getElementById("set-km-inz").value, 10);
             const nuovoId = "set_" + Date.now();
@@ -218,21 +187,9 @@
 
             try {
                 await Promise.all([
-                    setDoc(doc(db, COL_SETS, nuovoId), {
-                        id: nuovoId,
-                        nome,
-                        kmInz,
-                        stato: "A deposito"
-                    }),
-                    setDoc(doc(db, COL_EVENTI, eventoId), {
-                        id: eventoId,
-                        setId: nuovoId,
-                        tipo: "Installazione",
-                        data: dataOggi,
-                        kmAuto: kmInz
-                    })
+                    setDoc(doc(db, COL_SETS, nuovoId), { id: nuovoId, nome, kmInz, stato: "A deposito" }),
+                    setDoc(doc(db, COL_EVENTI, eventoId), { id: eventoId, setId: nuovoId, tipo: "Installazione", data: dataOggi, kmAuto: kmInz })
                 ]);
-
                 document.getElementById("form-set").reset();
                 await caricaDatiDaFirebase();
             } catch (err) {
@@ -242,9 +199,9 @@
         }
 
         async function modificaNomeSet(setId) {
+            if (!assicuraAutorizzazione()) return;
             const set = datiApp.sets.find(s => s.id === setId);
             if (!set) return;
-
             const nuovoNome = prompt("Inserisci il nuovo nome per il set di pneumatici:", set.nome);
             if (nuovoNome !== null && nuovoNome.trim() !== "") {
                 try {
@@ -260,12 +217,10 @@
         function calcolaDifferenzaKm(setId, ultimoKmRegistrato, inputElemId, risultatoElemId) {
             const inputVal = parseInt(document.getElementById(inputElemId).value, 10);
             const resElem = document.getElementById(risultatoElemId);
-
             if (isNaN(inputVal)) {
                 resElem.textContent = "";
                 return;
             }
-
             const diff = inputVal - ultimoKmRegistrato;
             if (diff >= 0) {
                 resElem.textContent = `+${diff} km rispetto all'ultimo evento`;
@@ -278,11 +233,11 @@
 
         async function registraEvento(e) {
             e.preventDefault();
+            if (!assicuraAutorizzazione()) return;
             const tipo = document.getElementById("ev-tipo").value;
             const data = document.getElementById("ev-data").value;
             const kmAuto = parseInt(document.getElementById("ev-km").value, 10);
             let setId = "";
-
             const setAttivoPrecedente = datiApp.sets.find(s => s.stato === "Attivo");
 
             try {
@@ -292,35 +247,16 @@
                         alert("Inserisci il nome del nuovo set!");
                         return;
                     }
-
                     if (setAttivoPrecedente) {
                         await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
                         const evDepId = "ev_dep_" + Date.now();
-                        await setDoc(doc(db, COL_EVENTI, evDepId), {
-                            id: evDepId,
-                            setId: setAttivoPrecedente.id,
-                            tipo: "Aggiornamento Km",
-                            data,
-                            kmAuto
-                        });
+                        await setDoc(doc(db, COL_EVENTI, evDepId), { id: evDepId, setId: setAttivoPrecedente.id, tipo: "Aggiornamento Km", data, kmAuto });
                     }
-
                     setId = "set_" + Date.now();
                     const evInstId = "ev_inst_" + Date.now();
                     await Promise.all([
-                        setDoc(doc(db, COL_SETS, setId), {
-                            id: setId,
-                            nome: nomeNuovo,
-                            kmInz: kmAuto,
-                            stato: "Attivo"
-                        }),
-                        setDoc(doc(db, COL_EVENTI, evInstId), {
-                            id: evInstId,
-                            setId,
-                            tipo: "Installazione",
-                            data,
-                            kmAuto
-                        })
+                        setDoc(doc(db, COL_SETS, setId), { id: setId, nome: nomeNuovo, kmInz: kmAuto, stato: "Attivo" }),
+                        setDoc(doc(db, COL_EVENTI, evInstId), { id: evInstId, setId, tipo: "Installazione", data, kmAuto })
                     ]);
                 } else {
                     setId = document.getElementById("ev-set").value;
@@ -328,33 +264,17 @@
                         alert("Seleziona prima un set di pneumatici!");
                         return;
                     }
-
                     if (tipo === "Cambio Stagionale" || tipo === "Installazione") {
                         if (setAttivoPrecedente && setAttivoPrecedente.id !== setId) {
                             await updateDoc(doc(db, COL_SETS, setAttivoPrecedente.id), { stato: "A deposito" });
                             const evDepId = "ev_dep_" + Date.now();
-                            await setDoc(doc(db, COL_EVENTI, evDepId), {
-                                id: evDepId,
-                                setId: setAttivoPrecedente.id,
-                                tipo: "Aggiornamento Km",
-                                data,
-                                kmAuto
-                            });
+                            await setDoc(doc(db, COL_EVENTI, evDepId), { id: evDepId, setId: setAttivoPrecedente.id, tipo: "Aggiornamento Km", data, kmAuto });
                         }
-
                         await updateDoc(doc(db, COL_SETS, setId), { stato: "Attivo" });
                     }
                 }
-
                 const evId = "ev_" + Date.now();
-                await setDoc(doc(db, COL_EVENTI, evId), {
-                    id: evId,
-                    setId,
-                    tipo,
-                    data,
-                    kmAuto
-                });
-
+                await setDoc(doc(db, COL_EVENTI, evId), { id: evId, setId, tipo, data, kmAuto });
                 document.getElementById("form-evento").reset();
                 document.getElementById("ev-data").valueAsDate = new Date();
                 gestisciCambioTipoEvento();
@@ -366,6 +286,7 @@
         }
 
         async function cambiaStatoSet(setId, nuovoStato) {
+            if (!assicuraAutorizzazione()) return;
             try {
                 if (nuovoStato === "Attivo") {
                     const attivoCorrente = datiApp.sets.find(s => s.stato === "Attivo");
@@ -382,6 +303,7 @@
         }
 
         async function eliminaEvento(eventId) {
+            if (!assicuraAutorizzazione()) return;
             if (confirm("Vuoi davvero eliminare questo evento?")) {
                 try {
                     await deleteDoc(doc(db, COL_EVENTI, eventId));
@@ -394,13 +316,11 @@
         }
 
         async function eliminaSet(setId) {
+            if (!assicuraAutorizzazione()) return;
             if (confirm("Vuoi davvero eliminare questo set e tutti gli eventi collegati?")) {
                 try {
                     const batch = writeBatch(db);
-                    const eventiCollegati = datiApp.eventi.filter(ev => ev.setId === setId);
-                    eventiCollegati.forEach(ev => {
-                        batch.delete(doc(db, COL_EVENTI, ev.id));
-                    });
+                    datiApp.eventi.filter(ev => ev.setId === setId).forEach(ev => batch.delete(doc(db, COL_EVENTI, ev.id)));
                     batch.delete(doc(db, COL_SETS, setId));
                     await batch.commit();
                     await caricaDatiDaFirebase();
@@ -414,7 +334,6 @@
         function aggiornaInterfaccia() {
             const selectSet = document.getElementById("ev-set");
             selectSet.innerHTML = "";
-            
             if (datiApp.sets.length === 0) {
                 selectSet.innerHTML = '<option value="">Nessun set disponibile</option>';
             } else {
@@ -427,16 +346,8 @@
             }
 
             const eventiGlobali = [...datiApp.eventi].sort((a, b) => new Date(a.data) - new Date(b.data) || a.kmAuto - b.kmAuto);
-            
-            let kmTotaliPerSet = {};
-            let kmDaUltimoRotazionePerSet = {};
-            let conteggioRotazioniPerSet = {};
-            let sommaIntervalliRotazioniPerSet = {};
-            let ultimoKmMontaggioPerSet = {};
-            let ultimoKmEventoPerSet = {};
-
-            let ultimoKmGlobale = null;
-            let setAttivoCorrente = null;
+            let kmTotaliPerSet = {}, kmDaUltimoRotazionePerSet = {}, conteggioRotazioniPerSet = {}, sommaIntervalliRotazioniPerSet = {}, ultimoKmMontaggioPerSet = {}, ultimoKmEventoPerSet = {};
+            let ultimoKmGlobale = null, setAttivoCorrente = null;
 
             datiApp.sets.forEach(s => {
                 kmTotaliPerSet[s.id] = 0;
@@ -448,13 +359,8 @@
             });
 
             eventiGlobali.forEach(ev => {
-                const setId = ev.setId;
-                const km = ev.kmAuto;
-
-                if (setId) {
-                    ultimoKmEventoPerSet[setId] = km;
-                }
-
+                const setId = ev.setId, km = ev.kmAuto;
+                if (setId) ultimoKmEventoPerSet[setId] = km;
                 if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Cambio Stagionale") {
                     if (ev.tipo === "Cambio Stagionale" && setId) {
                         const kmTratti = kmDaUltimoRotazionePerSet[setId] || 0;
@@ -464,12 +370,9 @@
                         }
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
-
                     setAttivoCorrente = setId;
                     ultimoKmGlobale = km;
-                    if (setId) {
-                        ultimoKmMontaggioPerSet[setId] = km;
-                    }
+                    if (setId) ultimoKmMontaggioPerSet[setId] = km;
                 } else if (ev.tipo === "Aggiornamento Km" || ev.tipo === "Inversione") {
                     if (setAttivoCorrente && ultimoKmGlobale !== null && km > ultimoKmGlobale) {
                         const delta = km - ultimoKmGlobale;
@@ -478,7 +381,6 @@
                     }
                     if (setId) setAttivoCorrente = setId;
                     ultimoKmGlobale = km;
-                    
                     if (ev.tipo === "Inversione") {
                         const kmDaUltima = kmDaUltimoRotazionePerSet[setId] || 0;
                         if (kmDaUltima > 0) {
@@ -492,22 +394,16 @@
 
             const containerSet = document.getElementById("lista-set");
             containerSet.innerHTML = "";
-            
             if (datiApp.sets.length === 0) {
-                containerSet.innerHTML = '<p class="text-sm text-slate-400 col-span-2">Nessun set di pneumatici inserito.</p>';
+                containerSet.innerHTML = '<p class="text-sm text-slate-400 col-span-2">Nessun set di pneumatici visualizzato.</p>';
             } else {
                 datiApp.sets.forEach(s => {
                     const kmTotaliSet = kmTotaliPerSet[s.id] || 0;
-                    const kmUltimoMontaggio = ultimoKmMontaggioPerSet[s.id] !== undefined ? ultimoKmMontaggioPerSet[s.id] : s.kmInz;
-                    const ultimoKmRegistrato = ultimoKmEventoPerSet[s.id] !== undefined ? ultimoKmEventoPerSet[s.id] : s.kmInz;
-                    
+                    const kmUltimoMontaggio = ultimoKmMontaggioPerSet[s.id] ?? s.kmInz;
+                    const ultimoKmRegistrato = ultimoKmEventoPerSet[s.id] ?? s.kmInz;
                     const numRotazioni = conteggioRotazioniPerSet[s.id] || 0;
                     const sommaIntervalli = sommaIntervalliRotazioniPerSet[s.id] || 0;
-                    let mediaRotazioniStr = "Nessuna inversione/cambio registrato";
-                    if (numRotazioni > 0) {
-                        const media = Math.round(sommaIntervalli / numRotazioni);
-                        mediaRotazioniStr = `${media} km (su ${numRotazioni} eventi)`;
-                    }
+                    const mediaRotazioniStr = numRotazioni > 0 ? `${Math.round(sommaIntervalli / numRotazioni)} km (su ${numRotazioni} eventi)` : "Nessuna inversione/cambio registrato";
 
                     let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
                     let cardBorder = "border-slate-800 bg-slate-900";
@@ -523,7 +419,6 @@
 
                     const inputId = `diff_input_${s.id}`;
                     const resId = `diff_res_${s.id}`;
-
                     const div = document.createElement("div");
                     div.className = `p-5 rounded-2xl border ${cardBorder} flex flex-col justify-between`;
                     div.innerHTML = `
@@ -537,16 +432,12 @@
                                 <p><span class="font-medium text-slate-400">Km cruscotto al montaggio:</span> <span class="font-semibold text-slate-100">${kmUltimoMontaggio} km</span></p>
                                 <p><span class="font-medium text-slate-400">Media km tra inversioni/cambio stagionale:</span> <span class="font-semibold text-slate-100">${mediaRotazioniStr}</span></p>
                             </div>
-
                             <div class="mt-4 pt-3 border-t border-slate-800 bg-slate-950/40 p-3 rounded-xl">
                                 <label class="block text-xs font-medium text-slate-400 mb-1">Calcola differenza da km attuali:</label>
-                                <div class="flex gap-2">
-                                    <input type="number" id="${inputId}" placeholder="es. km attuali" oninput="calcolaDifferenzaKm('${s.id}', ${ultimoKmRegistrato}, '${inputId}', '${resId}')" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                </div>
+                                <input type="number" id="${inputId}" placeholder="es. km attuali" oninput="calcolaDifferenzaKm('${s.id}', ${ultimoKmRegistrato}, '${inputId}', '${resId}')" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <div id="${resId}"></div>
                             </div>
                         </div>
-
                         <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap justify-between items-center gap-2">
                             <div class="flex flex-wrap gap-2 text-xs">
                                 <button onclick="modificaNomeSet('${s.id}')" class="text-indigo-400 hover:text-indigo-300 font-medium">Modifica Nome</button>
@@ -563,16 +454,13 @@
 
             const tabella = document.getElementById("tabella-eventi");
             tabella.innerHTML = "";
-
             const eventiOrdinati = [...datiApp.eventi].sort((a, b) => new Date(a.data) - new Date(b.data) || a.kmAuto - b.kmAuto);
-
             if (eventiOrdinati.length === 0) {
-                tabella.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-500">Nessun evento registrato.</td></tr>';
+                tabella.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-500">Nessun evento visualizzato.</td></tr>';
             } else {
                 eventiOrdinati.forEach(ev => {
                     const setObj = datiApp.sets.find(s => s.id === ev.setId);
                     const nomeSet = setObj ? setObj.nome : "Set rimosso";
-                    
                     let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
                     if (ev.tipo === "Inversione") badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
                     else if (ev.tipo === "Installazione" || ev.tipo === "Montaggio Nuovo Set") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
@@ -585,9 +473,7 @@
                         <td class="py-3 px-2 font-medium text-slate-100">${nomeSet}</td>
                         <td class="py-3 px-2"><span class="px-2.5 py-1 rounded-md text-xs font-medium ${badgeClass}">${ev.tipo}</span></td>
                         <td class="py-3 px-2 text-slate-300">${ev.kmAuto} km</td>
-                        <td class="py-3 px-2 text-right">
-                            <button onclick="eliminaEvento('${ev.id}')" class="text-xs text-red-400 hover:text-red-300 font-medium">Elimina</button>
-                        </td>
+                        <td class="py-3 px-2 text-right"><button onclick="eliminaEvento('${ev.id}')" class="text-xs text-red-400 hover:text-red-300 font-medium">Elimina</button></td>
                     `;
                     tabella.appendChild(tr);
                 });
@@ -605,42 +491,29 @@
         }
 
         async function importaBackup(event) {
+            if (!assicuraAutorizzazione()) {
+                event.target.value = "";
+                return;
+            }
             const file = event.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
             reader.onload = async function(e) {
                 try {
                     const datiImportati = JSON.parse(e.target.result);
                     if (datiImportati && Array.isArray(datiImportati.sets) && Array.isArray(datiImportati.eventi)) {
-                        const [snapSets, snapEventi] = await Promise.all([
-                            getDocs(collection(db, COL_SETS)),
-                            getDocs(collection(db, COL_EVENTI))
-                        ]);
-
+                        const [snapSets, snapEventi] = await Promise.all([getDocs(collection(db, COL_SETS)), getDocs(collection(db, COL_EVENTI))]);
                         const batch = writeBatch(db);
                         snapEventi.docs.forEach(d => batch.delete(d.ref));
                         snapSets.docs.forEach(d => batch.delete(d.ref));
 
                         datiImportati.sets.forEach(s => {
                             const id = s.id || ("set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
-                            batch.set(doc(db, COL_SETS, id), {
-                                id,
-                                nome: s.nome,
-                                kmInz: Number(s.kmInz ?? s.km_inz ?? 0),
-                                stato: s.stato
-                            });
+                            batch.set(doc(db, COL_SETS, id), { id, nome: s.nome, kmInz: Number(s.kmInz ?? s.km_inz ?? 0), stato: s.stato });
                         });
-
                         datiImportati.eventi.forEach(ev => {
                             const id = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
-                            batch.set(doc(db, COL_EVENTI, id), {
-                                id,
-                                setId: ev.setId ?? ev.set_id ?? "",
-                                tipo: ev.tipo,
-                                data: ev.data,
-                                kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
-                            });
+                            batch.set(doc(db, COL_EVENTI, id), { id, setId: ev.setId ?? ev.set_id ?? "", tipo: ev.tipo, data: ev.data, kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0) });
                         });
 
                         await batch.commit();
@@ -662,13 +535,11 @@
         function esportaCSV() {
             const eventiOrdinati = [...datiApp.eventi].sort((a, b) => new Date(a.data) - new Date(b.data));
             let csvContent = "data:text/csv;charset=utf-8,Data,Set,Tipo Evento,Km Auto\r\n";
-            
             eventiOrdinati.forEach(ev => {
                 const setObj = datiApp.sets.find(s => s.id === ev.setId);
                 const nomeSet = setObj ? setObj.nome : "Set rimosso";
                 csvContent += `"${ev.data}","${nomeSet}","${ev.tipo}",${ev.kmAuto}\r\n`;
             });
-
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
             link.setAttribute("href", encodedUri);
@@ -689,8 +560,4 @@
         window.esportaBackup = esportaBackup;
         window.importaBackup = importaBackup;
         window.esportaCSV = esportaCSV;
-
-        caricaDatiDaFirebase();
     </script>
-</body>
-</html>
