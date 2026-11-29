@@ -185,7 +185,7 @@
             azioniEl.innerHTML = "";
 
             if (user && èUtenteConsentito(user)) {
-                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online · Collegato al database</span>`;
+                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
@@ -533,7 +533,6 @@
                 const km = Number(ev.kmAuto);
                 if (isNaN(km)) return;
 
-                // Accumula i km percorsi dal set attivo nel tratto appena concluso
                 if (setAttivoCorrente && kmTotaliPerSet[setAttivoCorrente] !== undefined && ultimoKmGlobale !== null && km > ultimoKmGlobale) {
                     const delta = km - ultimoKmGlobale;
                     kmTotaliPerSet[setAttivoCorrente] += delta;
@@ -555,7 +554,6 @@
                         kmDaUltimoRotazionePerSet[targetSet] = 0;
                     }
                 } else if (ev.tipo === "Cambio set stagionale" || ev.tipo === "Cambio Stagionale") {
-                    // Chiude il tratto del set uscente e lo include nella media rotazioni/cambi
                     if (setAttivoCorrente && kmTotaliPerSet[setAttivoCorrente] !== undefined) {
                         const kmTratti = kmDaUltimoRotazionePerSet[setAttivoCorrente] || 0;
                         if (kmTratti > 0) {
@@ -564,14 +562,12 @@
                         }
                         kmDaUltimoRotazionePerSet[setAttivoCorrente] = 0;
                     }
-                    // Imposta il set entrante come attivo al chilometraggio del cambio
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
                         ultimoKmMontaggioPerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
                 } else if (ev.tipo === "Smontaggio definitivo set") {
-                    // Chiude definitivamente il set smontato senza sostituirlo con un altro
                     const targetSet = (setId && kmTotaliPerSet[setId] !== undefined) ? setId : setAttivoCorrente;
                     if (targetSet) {
                         kmDaUltimoRotazionePerSet[targetSet] = 0;
