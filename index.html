@@ -148,9 +148,9 @@
             appId: "1:216049492435:web:bd081e6ab481a85e780f26"
         };
 
-        // Inserisci la tua email Google e, se vuoi, anche il tuo UID Firebase
-        const EMAIL_AUTORIZZATA = "aurelio.cusani@gmail.com";
-        const UID_AUTORIZZATO = ""; // opzionale: es. "abc123XYZ..."
+        // Controllo basato esclusivamente sull'UID autorizzato (nessuna email in chiaro)
+        const EMAIL_AUTORIZZATA = "";
+        const UID_AUTORIZZATO = "PVFAZgL0OZULZSL7dH4qZVnZBwG3";
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -185,7 +185,7 @@
             azioniEl.innerHTML = "";
 
             if (user && èUtenteConsentito(user)) {
-                statoEl.innerHTML = `Connesso come <strong class="text-slate-200">${user.email}</strong> (UID: <span class="font-mono text-slate-300">${user.uid}</span>)`;
+                statoEl.innerHTML = `Account Google verificato (<span class="font-mono text-slate-300">${user.uid}</span>)`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
@@ -193,7 +193,7 @@
                 btnEsci.onclick = () => signOut(auth);
                 azioniEl.appendChild(btnEsci);
             } else if (user) {
-                statoEl.innerHTML = `Account <strong class="text-amber-400">${user.email}</strong> non autorizzato (UID: <span class="font-mono">${user.uid}</span>)`;
+                statoEl.innerHTML = `Account non autorizzato (<span class="font-mono text-amber-400">${user.uid}</span>)`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
