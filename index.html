@@ -150,6 +150,7 @@
 
         const EMAIL_AUTORIZZATA = "";
         const UID_AUTORIZZATO = "PVFAZgL0OZULZSL7dH4qZVnZBwG3";
+        const TIPI_ESCLUSI = new Set(["Aggiornamento Km", "Installazione"]);
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -168,7 +169,7 @@
         const authBar = document.createElement("div");
         authBar.id = "auth-bar";
         authBar.className = "w-full pt-3 mt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400";
-        authBar.innerHTML = `<span id="auth-stato">Verifica account Google in corso...</span><div id="auth-azioni" class="flex gap-2"></div>`;
+        authBar.innerHTML = `<span id="auth-stato">Verifica connessione in corso...</span><div id="auth-azioni" class="flex gap-2"></div>`;
         header.appendChild(authBar);
 
         function èUtenteConsentito(user) {
@@ -184,7 +185,7 @@
             azioniEl.innerHTML = "";
 
             if (user && èUtenteConsentito(user)) {
-                statoEl.innerHTML = `Account Google verificato (<span class="font-mono text-slate-300">${user.uid}</span>)`;
+                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online · Collegato al database</span>`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
@@ -192,7 +193,7 @@
                 btnEsci.onclick = () => signOut(auth);
                 azioniEl.appendChild(btnEsci);
             } else if (user) {
-                statoEl.innerHTML = `Account non autorizzato (<span class="font-mono text-amber-400">${user.uid}</span>)`;
+                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-amber-400 font-medium"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Accesso non autorizzato</span>`;
                 const btnEsci = document.createElement("button");
                 btnEsci.type = "button";
                 btnEsci.textContent = "Esci";
@@ -200,7 +201,7 @@
                 btnEsci.onclick = () => signOut(auth);
                 azioniEl.appendChild(btnEsci);
             } else {
-                statoEl.textContent = "Accesso richiesto: effettua il login con il tuo account Google.";
+                statoEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-slate-400"><span class="w-2 h-2 rounded-full bg-slate-500"></span>Offline / Accesso richiesto</span>`;
                 const btnAccedi = document.createElement("button");
                 btnAccedi.type = "button";
                 btnAccedi.textContent = "Accedi con Google";
@@ -267,7 +268,7 @@
                             kmAuto: Number(data.kmAuto ?? data.km_auto ?? 0)
                         };
                     })
-                    .filter(ev => ev.tipo !== "Aggiornamento Km");
+                    .filter(ev => !TIPI_ESCLUSI.has(ev.tipo));
 
                 aggiornaInterfaccia();
             } catch (err) {
@@ -302,7 +303,6 @@
                 inputNuovoSet.required = false;
                 selectSet.required = true;
             } else {
-                // Inversione pneumatici
                 containerEsistente.classList.remove("hidden");
                 containerNuovo.classList.add("hidden");
                 labelSet.textContent = "Set invertito";
@@ -405,7 +405,6 @@
                     }
                     await updateDoc(doc(db, COL_SETS, setId), { stato: "Esauriti" });
                 } else {
-                    // Inversione pneumatici
                     setId = document.getElementById("ev-set").value;
                     if (!setId) {
                         alert("Seleziona prima il set su cui hai fatto l'inversione!");
@@ -497,12 +496,11 @@
                 "Cambio set stagionale": 3,
                 "Cambio Stagionale": 3,
                 "Montaggio nuovo set": 4,
-                "Montaggio Nuovo Set": 4,
-                "Installazione": 4
+                "Montaggio Nuovo Set": 4
             };
 
             const eventiGlobali = [...datiApp.eventi]
-                .filter(ev => ev.tipo !== "Aggiornamento Km")
+                .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
                 .sort((a, b) => {
                     const diffData = new Date(a.data) - new Date(b.data);
                     if (diffData !== 0) return diffData;
@@ -576,7 +574,7 @@
                             setAttivoCorrente = null;
                         }
                     }
-                } else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Installazione") {
+                } else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set") {
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
                         ultimoKmMontaggioPerSet[setId] = km;
@@ -657,7 +655,7 @@
                     const nomeSet = setObj ? setObj.nome : "Set rimosso";
                     let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
                     if (ev.tipo === "Inversione pneumatici" || ev.tipo === "Inversione") badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
-                    else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set" || ev.tipo === "Installazione") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
+                    else if (ev.tipo === "Montaggio nuovo set" || ev.tipo === "Montaggio Nuovo Set") badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
                     else if (ev.tipo === "Cambio set stagionale" || ev.tipo === "Cambio Stagionale") badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
                     else if (ev.tipo === "Smontaggio definitivo set") badgeClass = "bg-rose-950 text-rose-300 border border-rose-800";
 
@@ -680,7 +678,7 @@
         function esportaBackup() {
             const payload = {
                 sets: datiApp.sets,
-                eventi: datiApp.eventi.filter(ev => ev.tipo !== "Aggiornamento Km")
+                eventi: datiApp.eventi.filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
             const downloadAnchor = document.createElement("a");
@@ -713,7 +711,7 @@
                             batch.set(doc(db, COL_SETS, id), { id, nome: s.nome, kmInz: Number(s.kmInz ?? s.km_inz ?? 0), stato: s.stato });
                         });
                         datiImportati.eventi
-                            .filter(ev => ev.tipo !== "Aggiornamento Km")
+                            .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
                             .forEach((ev, idx) => {
                                 const baseId = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
                                 const docId = `${baseId}_${idx}`;
@@ -744,7 +742,7 @@
 
         function esportaCSV() {
             const eventiOrdinati = [...datiApp.eventi]
-                .filter(ev => ev.tipo !== "Aggiornamento Km")
+                .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
                 .sort((a, b) => new Date(a.data) - new Date(b.data));
             let csvContent = "data:text/csv;charset=utf-8,Data,Set,Tipo Evento,Km Auto\r\n";
             eventiOrdinati.forEach(ev => {
