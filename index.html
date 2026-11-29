@@ -696,4 +696,75 @@
             reader.onload = async function(e) {
                 try {
                     const datiImportati = JSON.parse(e.target.result);
-                    if (datiImportati && Array.isArray(datiImportati.sets) && Array
+                    if (datiImportati && Array.isArray(datiImportati.sets) && Array.isArray(datiImportati.eventi)) {
+                        const [snapSets, snapEventi] = await Promise.all([getDocs(collection(db, COL_SETS)), getDocs(collection(db, COL_EVENTI))]);
+                        const batch = writeBatch(db);
+                        snapEventi.docs.forEach(d => batch.delete(d.ref));
+                        snapSets.docs.forEach(d => batch.delete(d.ref));
+
+                        datiImportati.sets.forEach((s, idx) => {
+                            const id = s.id || ("set_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6));
+                            batch.set(doc(db, COL_SETS, id), { id, nome: s.nome, kmInz: Number(s.kmInz ?? s.km_inz ?? 0), stato: s.stato });
+                        });
+                        datiImportati.eventi
+                            .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
+                            .forEach((ev, idx) => {
+                                const baseId = ev.id || ("ev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+                                const docId = `${baseId}_${idx}`;
+                                batch.set(doc(db, COL_EVENTI, docId), {
+                                    id: docId,
+                                    setId: ev.setId ?? ev.set_id ?? "",
+                                    tipo: ev.tipo,
+                                    data: ev.data,
+                                    kmAuto: Number(ev.kmAuto ?? ev.km_auto ?? 0)
+                                });
+                            });
+
+                        await batch.commit();
+                        await caricaDatiDaFirebase();
+                        alert("Backup importato e sincronizzato su Firebase con successo!");
+                    } else {
+                        alert("Il file selezionato non è un formato valido.");
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore durante l'importazione o la lettura del file JSON.");
+                } finally {
+                    event.target.value = "";
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function esportaCSV() {
+            const eventiOrdinati = [...datiApp.eventi]
+                .filter(ev => !TIPI_ESCLUSI.has(ev.tipo))
+                .sort((a, b) => new Date(a.data) - new Date(b.data));
+            let csvContent = "data:text/csv;charset=utf-8,Data,Set,Tipo Evento,Km Auto\r\n";
+            eventiOrdinati.forEach(ev => {
+                const setObj = datiApp.sets.find(s => s.id === ev.setId);
+                const nomeSet = setObj ? setObj.nome : "Set rimosso";
+                csvContent += `"${ev.data}","${nomeSet}","${ev.tipo}",${ev.kmAuto}\r\n`;
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "storico_pneumatici.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.gestisciCambioTipoEvento = gestisciCambioTipoEvento;
+        window.modificaNomeSet = modificaNomeSet;
+        window.calcolaDifferenzaKm = calcolaDifferenzaKm;
+        window.registraEvento = registraEvento;
+        window.cambiaStatoSet = cambiaStatoSet;
+        window.eliminaEvento = eliminaEvento;
+        window.eliminaSet = eliminaSet;
+        window.esportaBackup = esportaBackup;
+        window.importaBackup = importaBackup;
+        window.esportaCSV = esportaCSV;
+    </script>
+</body>
+</html>
