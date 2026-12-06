@@ -467,20 +467,32 @@
             }
         }
 
+        function prioritaStatoSet(stato) {
+            if (stato === "Attivo") return 0;
+            if (stato === "Esauriti") return 2;
+            return 1;
+        }
+
         function aggiornaInterfaccia() {
+            const setOrdinati = [...datiApp.sets].sort((a, b) => {
+                const diffStato = prioritaStatoSet(a.stato) - prioritaStatoSet(b.stato);
+                if (diffStato !== 0) return diffStato;
+                return (a.nome || "").localeCompare(b.nome || "", "it");
+            });
+
             const selectSet = document.getElementById("ev-set");
             const valorePrecedente = selectSet.value;
             selectSet.innerHTML = "";
-            if (datiApp.sets.length === 0) {
+            if (setOrdinati.length === 0) {
                 selectSet.innerHTML = '<option value="">Nessun set disponibile</option>';
             } else {
-                datiApp.sets.forEach(s => {
+                setOrdinati.forEach(s => {
                     const opt = document.createElement("option");
                     opt.value = s.id;
                     opt.textContent = `${s.nome} [${s.stato}]`;
                     selectSet.appendChild(opt);
                 });
-                if (valorePrecedente && datiApp.sets.some(s => s.id === valorePrecedente)) {
+                if (valorePrecedente && setOrdinati.some(s => s.id === valorePrecedente)) {
                     selectSet.value = valorePrecedente;
                 }
             }
@@ -515,7 +527,7 @@
             let ultimoKmGlobale = null;
             let setAttivoCorrente = null;
 
-            datiApp.sets.forEach(s => {
+            setOrdinati.forEach(s => {
                 kmTotaliPerSet[s.id] = 0;
                 kmDaUltimoRotazionePerSet[s.id] = 0;
                 conteggioRotazioniPerSet[s.id] = 0;
@@ -591,10 +603,10 @@
 
             const containerSet = document.getElementById("lista-set");
             containerSet.innerHTML = "";
-            if (datiApp.sets.length === 0) {
+            if (setOrdinati.length === 0) {
                 containerSet.innerHTML = '<p class="text-sm text-slate-400 col-span-2">Nessun set di pneumatici visualizzato.</p>';
             } else {
-                datiApp.sets.forEach(s => {
+                setOrdinati.forEach(s => {
                     const kmTotaliSet = kmTotaliPerSet[s.id] || 0;
                     const kmUltimoMontaggio = ultimoKmMontaggioPerSet[s.id] ?? s.kmInz;
                     const ultimoKmRegistrato = ultimoKmEventoPerSet[s.id] ?? s.kmInz;
@@ -603,21 +615,21 @@
                     const mediaRotazioniStr = numRotazioni > 0 ? `${Math.round(sommaIntervalli / numRotazioni)} km (su ${numRotazioni} eventi)` : "Nessuna inversione/cambio registrato";
 
                     let badgeClass = "bg-slate-800 text-slate-300 border border-slate-700";
-                    let cardBorder = "border-slate-800 bg-slate-900";
+                    let cardBorder = "border border-slate-800 bg-slate-900";
                     if (s.stato === "Attivo") {
-                        badgeClass = "bg-emerald-950 text-emerald-300 border border-emerald-800 font-semibold";
-                        cardBorder = "border-emerald-700/60 bg-slate-900 shadow-md shadow-emerald-950/30";
+                        badgeClass = "bg-emerald-900/90 text-emerald-200 border border-emerald-400/70 font-semibold";
+                        cardBorder = "border-2 border-emerald-400 ring-1 ring-emerald-400/40 bg-slate-900 shadow-lg shadow-emerald-950/60";
                     } else if (s.stato === "A deposito") {
                         badgeClass = "bg-blue-950 text-blue-300 border border-blue-800";
                     } else if (s.stato === "Esauriti") {
                         badgeClass = "bg-amber-950 text-amber-300 border border-amber-800";
-                        cardBorder = "border-slate-800 bg-slate-900/50 opacity-75";
+                        cardBorder = "border border-slate-800 bg-slate-900/50 opacity-75";
                     }
 
                     const inputId = `diff_input_${s.id}`;
                     const resId = `diff_res_${s.id}`;
                     const div = document.createElement("div");
-                    div.className = `p-5 rounded-2xl border ${cardBorder} flex flex-col justify-between`;
+                    div.className = `p-5 rounded-2xl ${cardBorder} flex flex-col justify-between`;
                     div.innerHTML = `
                         <div>
                             <div class="flex justify-between items-start gap-2">
