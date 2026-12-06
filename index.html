@@ -521,7 +521,8 @@
             let kmDaUltimoRotazionePerSet = {};
             let conteggioRotazioniPerSet = {};
             let sommaIntervalliRotazioniPerSet = {};
-            let ultimoKmMontaggioPerSet = {};
+            let kmPrimoMontaggioPerSet = {};
+            let kmUltimoRimontaggioStagionalePerSet = {};
             let ultimoKmEventoPerSet = {};
 
             let ultimoKmGlobale = null;
@@ -532,7 +533,8 @@
                 kmDaUltimoRotazionePerSet[s.id] = 0;
                 conteggioRotazioniPerSet[s.id] = 0;
                 sommaIntervalliRotazioniPerSet[s.id] = 0;
-                ultimoKmMontaggioPerSet[s.id] = Number(s.kmInz) || 0;
+                kmPrimoMontaggioPerSet[s.id] = Number(s.kmInz) || 0;
+                kmUltimoRimontaggioStagionalePerSet[s.id] = null;
                 ultimoKmEventoPerSet[s.id] = Number(s.kmInz) || 0;
             });
 
@@ -572,6 +574,7 @@
                     }
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
+                        kmUltimoRimontaggioStagionalePerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
                 } else if (ev.tipo === "Smontaggio definitivo set") {
@@ -593,7 +596,7 @@
                     }
                     if (setId && kmTotaliPerSet[setId] !== undefined) {
                         setAttivoCorrente = setId;
-                        ultimoKmMontaggioPerSet[setId] = km;
+                        kmPrimoMontaggioPerSet[setId] = km;
                         kmDaUltimoRotazionePerSet[setId] = 0;
                     }
                 }
@@ -608,7 +611,9 @@
             } else {
                 setOrdinati.forEach(s => {
                     const kmTotaliSet = kmTotaliPerSet[s.id] || 0;
-                    const kmUltimoMontaggio = ultimoKmMontaggioPerSet[s.id] ?? s.kmInz;
+                    const kmPrimoMontaggio = kmPrimoMontaggioPerSet[s.id] ?? s.kmInz;
+                    const kmUltimoRimontaggio = kmUltimoRimontaggioStagionalePerSet[s.id];
+                    const kmUltimoRimontaggioStr = kmUltimoRimontaggio !== null && kmUltimoRimontaggio !== undefined ? `${kmUltimoRimontaggio} km` : "—";
                     const ultimoKmRegistrato = ultimoKmEventoPerSet[s.id] ?? s.kmInz;
                     const numRotazioni = conteggioRotazioniPerSet[s.id] || 0;
                     const sommaIntervalli = sommaIntervalliRotazioniPerSet[s.id] || 0;
@@ -638,7 +643,8 @@
                             </div>
                             <div class="mt-4 space-y-1.5 text-sm text-slate-300">
                                 <p><span class="font-medium text-slate-400">Km totali percorsi:</span> <span class="font-bold text-slate-100">${kmTotaliSet} km</span></p>
-                                <p><span class="font-medium text-slate-400">Km cruscotto al montaggio:</span> <span class="font-semibold text-slate-100">${kmUltimoMontaggio} km</span></p>
+                                <p><span class="font-medium text-slate-400">Km cruscotto primo montaggio:</span> <span class="font-semibold text-slate-100">${kmPrimoMontaggio} km</span></p>
+                                <p><span class="font-medium text-slate-400">Km cruscotto ultimo montaggio:</span> <span class="font-semibold text-slate-100">${kmUltimoRimontaggioStr}</span></p>
                                 <p><span class="font-medium text-slate-400">Media km tra inversioni/cambio stagionale:</span> <span class="font-semibold text-slate-100">${mediaRotazioniStr}</span></p>
                             </div>
                             <div class="mt-4 pt-3 border-t border-slate-800 bg-slate-950/40 p-3 rounded-xl">
